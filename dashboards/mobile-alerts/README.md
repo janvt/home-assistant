@@ -4,8 +4,11 @@ A row of small icons under the weather chips on the **Mobile** dashboard. Each
 icon is a condition worth knowing about: smoke, the fridge left open, föhn in
 Altdorf, a bluebird day tomorrow, a maybe-bluebird (Ptarmigan) the day after, waste collection. It only shows while that
 condition is true. Tapping any icon opens the **Alerts** sub-page
-(`/dashboard-mobile/weather-alerts`) with a full card per active alert and,
-grouped by topic, every alert's rule and the live values it checks.
+(`/dashboard-mobile/weather-alerts`) with a full card per active alert, then
+a row of group chips that work as tabs: each opens that group's own sub-page
+(`/dashboard-mobile/weather-alerts-<group>`, e.g. `…-weather-now`) with every
+alert's rule and the live values it checks. A chip shows how many of its
+group's alerts are on, in red; the open group's chip is blue.
 
 The **Earthquake** pill (`earthquake_felt`) is on for 24 hours after a quake
 that may have been felt at home: magnitude 2.5 or more within 50 km, or 3.5

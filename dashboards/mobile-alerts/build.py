@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import runpy
 from pathlib import Path
 from typing import Any
@@ -138,6 +139,65 @@ def back_chips(*extra: dict[str, Any]) -> dict[str, Any]:
     return {"type": "custom:mushroom-chips-card", "chips": [{"type": "back"}, *extra]}
 
 
+def group_path(group: str) -> str:
+    """The sub-page of one group, e.g. `weather-alerts-weather-now`."""
+    return f"{SUBVIEW}-" + re.sub(r"[^a-z0-9]+", "-", group.lower()).strip("-")
+
+
+def tab_chips(current: str | None = None) -> dict[str, Any]:
+    """The groups as a row of chips, one per sub-page: the Alerts page's tabs.
+    Each shows how many of its pills are on; the open one is highlighted."""
+    chips = []
+    for group in GROUPS:
+        ids = [entity(p) for p in ALERTS if p["group"] == group]
+        on = "(" + str(ids) + " | select('is_state', 'on') | list | count)"
+        chips.append({
+            "type": "template", "icon": GROUP_ICONS[group],
+            "icon_color": "blue" if group == current else "{{ 'red' if " + on + " else '' }}",
+            "content": group + "{% if " + on + " %} · {{ " + on + " }}{% endif %}",
+            "tap_action": {"action": "navigate", "navigation_path": f"/{DASHBOARD}/{group_path(group)}"},
+        })
+    return {"type": "custom:mushroom-chips-card", "chips": chips}
+
+
+def _pill_section(p: dict[str, Any]) -> dict[str, Any]:
+    """One pill on its group's page: state, rule, its data and history."""
+    cards = [{"type": "heading", "heading": p["name"], "heading_style": "title", "icon": p["icon"],
+              "badges": [{"type": "entity", "entity": entity(p), "show_state": True,
+                          "show_icon": False, "color": p["color"]}]},  # badges take no template
+             {"type": "markdown", "content": f"<small>{p['rule']}</small>"}]
+    if p.get("link"):
+        cards.append({"type": "button", "name": "Details", "icon": "mdi:open-in-app", "show_state": False,
+                      "tap_action": _open(p), "grid_options": {"columns": 12, "rows": 1}})
+    cards += [_tile(e, n) for e, n in p["data"]]
+    if p.get("summary"):
+        cards.append({"type": "markdown", "content": p["summary"]})
+    if p["hist"]:
+        cards.append({"type": "history-graph", "hours_to_show": 48,
+                      "entities": [{"entity": e} for e in p["hist"]]})
+    return {"type": "grid", "cards": cards}
+
+
+def group_view(group: str) -> dict[str, Any]:
+    """A group's sub-page: the tabs again, then each of its pills."""
+    top = [back_chips(), tab_chips(current=group),
+           {"type": "heading", "heading": group, "heading_style": "title", "icon": GROUP_ICONS[group]}]
+    sections = [{"type": "grid", "column_span": 2, "cards": top}]
+    sections += [_pill_section(p) for p in ALERTS if p["group"] == group]
+    return {"title": group, "path": group_path(group), "icon": GROUP_ICONS[group], "type": "sections",
+            "max_columns": 2, "subview": True, "back_path": f"/{DASHBOARD}/{SUBVIEW}", "sections": sections}
+
+
+def views() -> list[dict[str, Any]]:
+    """Every page this builds: the Alerts page, then one per group."""
+    return [subview(), *(group_view(g) for g in GROUPS)]
+
+
+def is_alert_view(view: dict[str, Any]) -> bool:
+    path = view.get("path") or ""
+    return path == SUBVIEW or path.startswith(f"{SUBVIEW}-")
+
+
 def subview() -> dict[str, Any]:
     active = [
         back_chips({"type": "template", "icon": "mdi:tune-variant", "content": "Choose alerts", "tap_action": SETTINGS}),
@@ -166,24 +226,10 @@ def subview() -> dict[str, Any]:
             card["hold_action"] = {"action": "perform-action", "perform_action": f"{DOMAIN}.toggle_dismiss",
                                    "data": {"key": p["key"]}}
         active.append(card)
+    active.append({"type": "heading", "heading": "Rules by group", "heading_style": "title",
+                   "icon": "mdi:format-list-bulleted"})
+    active.append(tab_chips())
     sections = [{"type": "grid", "column_span": 2, "cards": active}]
-    for group in GROUPS:
-        cards = [{"type": "heading", "heading": group, "heading_style": "title", "icon": GROUP_ICONS[group]}]
-        for p in (p for p in ALERTS if p["group"] == group):
-            cards.append({"type": "heading", "heading": p["name"], "heading_style": "subtitle", "icon": p["icon"],
-                          "badges": [{"type": "entity", "entity": entity(p), "show_state": True,
-                                      "show_icon": False, "color": p["color"]}]})  # badges take no template
-            cards.append({"type": "markdown", "content": f"<small>{p['rule']}</small>"})
-            if p.get("link"):
-                cards.append({"type": "button", "name": "Details", "icon": "mdi:open-in-app", "show_state": False,
-                              "tap_action": _open(p), "grid_options": {"columns": 12, "rows": 1}})
-            cards += [_tile(e, n) for e, n in p["data"]]
-            if p.get("summary"):
-                cards.append({"type": "markdown", "content": p["summary"]})
-            if p["hist"]:
-                cards.append({"type": "history-graph", "hours_to_show": 48,
-                              "entities": [{"entity": e} for e in p["hist"]]})
-        sections.append({"type": "grid", "cards": cards})
     sections.append({"type": "grid", "column_span": 2, "cards": [back_chips(
         {"type": "template", "icon": "mdi:sun-snowflake", "content": "Weather",
          "tap_action": {"action": "navigate", "navigation_path": "/dashboard-weather/overview"}})]})
@@ -192,7 +238,7 @@ def subview() -> dict[str, Any]:
 
 
 def apply(dashboard: dict[str, Any]) -> dict[str, Any]:
-    """The dashboard with the alert row and sub-page replaced or added.
+    """The dashboard with the alert row and the Alerts pages replaced or added.
 
     The row goes right after the weather chips card at the top of the first
     view's first section. That card itself is never changed.
@@ -205,5 +251,5 @@ def apply(dashboard: dict[str, Any]) -> dict[str, Any]:
             c.get("type") == "weather" for c in weather.get("chips", [])):
         raise ValueError("the first card of the Mobile dashboard is no longer the weather chips row")
     cards.insert(1, row_card())
-    out["views"] = [v for v in out["views"] if v.get("path") != SUBVIEW] + [subview()]
+    out["views"] = [v for v in out["views"] if not is_alert_view(v)] + views()
     return out
