@@ -291,7 +291,49 @@ def test_apply_touches_only_the_row_and_the_sub_page() -> None:
     assert build.is_row_card(cards[1])
     assert cards[2:] == before["views"][0]["sections"][0]["cards"][1:]
     assert after["views"][1] == before["views"][1]
-    assert [v.get("path") for v in after["views"]][-1] == build.SUBVIEW
+    assert [v.get("path") for v in after["views"]][-len(build.views()):] == [v["path"] for v in build.views()]
+
+
+def test_apply_replaces_old_group_pages() -> None:
+    """A group renamed or removed must not leave its old page behind, and
+    syncing twice must not add the pages twice."""
+    before = _weather_dashboard()
+    before["views"].append({"title": "Old", "path": f"{build.SUBVIEW}-gone", "subview": True, "sections": []})
+    twice = build.apply(build.apply(before))
+    paths = [v.get("path") for v in twice["views"]]
+    assert f"{build.SUBVIEW}-gone" not in paths
+    assert len(paths) == len(set(paths))
+
+
+def test_every_tab_opens_its_groups_page() -> None:
+    """A tab chip pointing at a path no page has shows HA's empty view."""
+    pages = {v["path"]: v for v in build.views()}
+    tabs = build.tab_chips()["chips"]
+    assert len(tabs) == len(build.GROUPS)
+    for group, chip in zip(build.GROUPS, tabs):
+        path = chip["tap_action"]["navigation_path"].removeprefix(f"/{build.DASHBOARD}/")
+        assert pages[path]["title"] == group
+
+
+def test_every_pill_is_on_its_groups_page_once() -> None:
+    """The rules moved off the Alerts page: each pill must still be explained
+    somewhere, and only in its own group."""
+    seen = {}
+    for view in build.views()[1:]:
+        for section in view["sections"][1:]:
+            heading = section["cards"][0]
+            key = heading["badges"][0]["entity"]
+            assert key not in seen, key
+            seen[key] = view["title"]
+    assert seen == {build.entity(p): p["group"] for p in build.ALERTS}
+
+
+def test_tab_templates_parse() -> None:
+    jinja2 = pytest.importorskip("jinja2")
+    env = jinja2.Environment()
+    for chip in build.tab_chips(current=build.GROUPS[0])["chips"]:
+        env.parse(chip["content"])
+        env.parse(chip["icon_color"])
 
 
 def test_apply_keeps_dashboard_level_settings() -> None:
