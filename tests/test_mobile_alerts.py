@@ -412,14 +412,25 @@ def test_hold_calls_the_integration() -> None:
             assert card["hold_action"]["perform_action"] == f"{const['DOMAIN']}.{const['SERVICE_TOGGLE_DISMISS']}"
 
 
+def _goes_home(card: dict) -> bool:
+    return card.get("type") == "custom:mushroom-chips-card" and card["chips"][0].get("tap_action") == {
+        "action": "navigate", "navigation_path": build.BACK}
+
+
 def test_alerts_page_has_back_chips_top_and_bottom() -> None:
-    """Every page of the Mobile dashboard starts with Mushroom's back chip; the
-    Alerts page is long, so it has one at the bottom too."""
+    """Every page of the Mobile dashboard starts with a back chip; the Alerts
+    page has one at the bottom too."""
     page = build.subview()
-    def has_back(card):
-        return card.get("type") == "custom:mushroom-chips-card" and {"type": "back"} in card["chips"]
-    assert has_back(page["sections"][0]["cards"][0]), "no back chip at the top"
-    assert has_back(page["sections"][-1]["cards"][-1]), "no back chip at the bottom"
+    assert _goes_home(page["sections"][0]["cards"][0]), "no back chip at the top"
+    assert _goes_home(page["sections"][-1]["cards"][-1]), "no back chip at the bottom"
+
+
+def test_back_from_any_alerts_page_goes_to_the_mobile_dashboard() -> None:
+    """After hopping between group tabs, back should go home, not through
+    every tab opened (Jan, 30 Nov 2026): both the header arrow and the chip."""
+    for view in build.views():
+        assert view["back_path"] == build.BACK, view["path"]
+        assert _goes_home(view["sections"][0]["cards"][0]), view["path"]
 
 
 # ── the integration's side ──────────────────────────────────────────────────
