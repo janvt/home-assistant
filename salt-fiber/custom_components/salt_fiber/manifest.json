@@ -1,0 +1,15 @@
+{
+    "domain": "salt_fiber",
+    "name": "Salt Fiber",
+    "codeowners": [
+        "@janvt"
+    ],
+    "config_flow": true,
+    "dependencies": [],
+    "documentation": "https://github.com/janvt/home-assistant/tree/main/salt-fiber",
+    "integration_type": "device",
+    "iot_class": "local_polling",
+    "issue_tracker": "https://github.com/janvt/home-assistant/issues",
+    "requirements": [],
+    "version": "0.1.0"
+}

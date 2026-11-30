@@ -95,6 +95,7 @@ def test_env_templates_carry_a_placeholder_not_a_value(deck: str) -> None:
         ".venv-test/lib/x.py",
         "andermatt-live/.deploy.env",
         ".venv-andermatt-live/lib/x.py",
+        "salt-fiber/.deploy.env",
     ],
 )
 def test_git_actually_ignores_the_sensitive_paths(path: str) -> None:

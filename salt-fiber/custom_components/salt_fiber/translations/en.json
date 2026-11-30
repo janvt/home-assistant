@@ -1,0 +1,70 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "title": "Salt Fiber Box",
+                "description": "Reads the fiber status from the box's web page every minute: it logs in, reads and logs out again, as the box allows only one login at a time. While you are logged in to the box's page yourself, a read may fail.",
+                "data": {
+                    "host": "Address",
+                    "username": "Username",
+                    "password": "Password"
+                },
+                "data_description": {
+                    "host": "The box's address, as on its sticker or in your router.",
+                    "username": "The box's admin login, usually admin."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Salt Fiber Box login",
+                "description": "The box refused the login. Enter it again; reading stops until then, so the box does not lock itself after wrong passwords.",
+                "data": {
+                    "username": "Username",
+                    "password": "Password"
+                }
+            }
+        },
+        "error": {
+            "invalid_auth": "The box refused the username or password",
+            "cannot_connect": "The box could not be read"
+        },
+        "abort": {
+            "already_configured": "This box is already set up",
+            "reauth_successful": "The new login works"
+        }
+    },
+    "entity": {
+        "binary_sensor": {
+            "link": {
+                "name": "Fiber link",
+                "state_attributes": {
+                    "upstream": {
+                        "name": "Upstream"
+                    },
+                    "downstream": {
+                        "name": "Downstream"
+                    }
+                }
+            }
+        },
+        "sensor": {
+            "connected_since": {
+                "name": "Connected since"
+            },
+            "temperature": {
+                "name": "Transceiver temperature"
+            },
+            "rx_power": {
+                "name": "Optical Rx power"
+            },
+            "tx_power": {
+                "name": "Optical Tx power"
+            },
+            "bias_current": {
+                "name": "Laser bias current"
+            },
+            "voltage": {
+                "name": "Transceiver voltage"
+            }
+        }
+    }
+}

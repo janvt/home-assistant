@@ -58,6 +58,11 @@ dashboard's Earthquakes page.
 - **Router running hot** reads a 5-minute mean of the router's CPU temperature,
   turns on above 85 °C and off at 82 °C (`ROUTER_HOT`). Comparing the raw
   sensor with one limit switched the pill about 2,000 times in an evening.
+- **Salt fibre dropped** and **Salt Box running hot** read the `salt_fiber`
+  integration (`salt-fiber/`). The first is on while the fibre is down and for
+  an hour after the box's fibre connection comes back up; the second turns on
+  above 72 °C and off at 70 °C (`FIBER_HOT`), as the transceiver idles at
+  67–68 °C. Until the integration is set up, both stay off.
 - `sync.py` can also create template and History stats helpers (`TEMPLATES`,
   `HISTORY_STATS`); none are defined at the moment.
 - A pill with `content` shows that template next to its icon in the row, e.g.

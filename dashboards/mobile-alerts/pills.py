@@ -156,6 +156,12 @@ ROUTER_TEMP="sensor.schmatzrouter_cpu_temperature_2"
 # HA puts the source's device (SchmatzRouter) in front of the helper's name.
 ROUTER_TEMP_5MIN="sensor.schmatzrouter_cpu_temperature_5_min"
 ROUTER_HOT=(85, 82)  # on above, off at or below: between them the pill keeps its state
+# The Salt Fiber Box's optical transceiver (the salt_fiber integration, salt-fiber/).
+# It idles at 67-68 °C in the closed cupboard; common optics are rated to 70 °C.
+FIBER_TEMP="sensor.salt_fiber_box_transceiver_temperature"
+FIBER_SINCE="sensor.salt_fiber_box_connected_since"
+FIBER_LINK="binary_sensor.salt_fiber_box_fiber_link"
+FIBER_HOT=(72, 70)  # on above, off at or below
 # Statistics helpers the pills read; sync.py creates them when missing.
 STATISTICS=[dict(entity=RAIN_24H, name="Altdorf rain 24 h", source="sensor.altdorf_10_minute_rain",
                  characteristic="sum", max_age={"hours": 24, "minutes": 0, "seconds": 0},
@@ -741,6 +747,19 @@ dict(key="gemsstock_open",link=SKI_LINK,tmpl="{{ is_state('binary_sensor.gemssto
    rule="On when the UniFi router's CPU averages above %d °C over 5 minutes, until that falls to %d °C." % ROUTER_HOT,
    data=[(ROUTER_TEMP_5MIN,"CPU, 5-minute mean"),(ROUTER_TEMP,"CPU temperature"),("sensor.schmatzrouter_cpu_utilization_2","CPU load"),("sensor.schmatzrouter_memory_utilization_2","Memory")],
    hist=[ROUTER_TEMP_5MIN]),
+ dict(key="fiber_dropped",group="Maintenance",name="Salt fibre dropped",icon="mdi:fiber-optic",color="red",
+   tmpl="{{ is_state('"+FIBER_LINK+"','off') or (states('"+FIBER_SINCE+"') not in ['unknown','unavailable'] and now() - as_datetime(states('"+FIBER_SINCE+"')) < timedelta(hours=1)) }}",
+   secondary="{% if is_state('"+FIBER_LINK+"','off') %}No light on the fibre now{% else %}Back since {{ (states('"+FIBER_SINCE+"')|as_datetime|as_local).strftime('%H:%M') if states('"+FIBER_SINCE+"') not in ['unknown','unavailable'] }}{% endif %}"
+             " · box at {{ states('"+FIBER_TEMP+"')|float(0)|round(1) }} °C",
+   rule="On while the Salt Fiber Box sees no light on the fibre, and for an hour after its fibre connection comes back up (the box's own uptime starting again, so a drop between two reads counts too).",
+   data=[(FIBER_SINCE,"Fibre up since"),(FIBER_LINK,"Fibre link"),(FIBER_TEMP,"Transceiver temperature"),("sensor.salt_fiber_box_optical_rx_power","Optical Rx power")],
+   hist=[FIBER_LINK,FIBER_TEMP]),
+ dict(key="fiber_hot",group="Maintenance",name="Salt Box running hot",icon="mdi:thermometer-high",color="orange",
+   tmpl="{{ states('"+FIBER_TEMP+"')|float(0) > (%d if is_state('binary_sensor.pill_fiber_hot','on') else %d) }}" % (FIBER_HOT[1], FIBER_HOT[0]),
+   secondary="Transceiver at {{ states('"+FIBER_TEMP+"')|float(0)|round(1) }} °C",
+   rule="On when the Salt Fiber Box's optical transceiver is above %d °C, until it falls to %d °C. Common optics are rated to 70 °C." % FIBER_HOT,
+   data=[(FIBER_TEMP,"Transceiver temperature"),("sensor.salt_fiber_box_optical_rx_power","Optical Rx power"),(FIBER_SINCE,"Fibre up since")],
+   hist=[FIBER_TEMP]),
  dict(key="router_restarted",group="Maintenance",name="Router restarted",icon="mdi:router-network",color="blue-grey",
    tmpl="{{ states('sensor.schmatzrouter_uptime_2') not in ['unknown','unavailable'] and now() - as_datetime(states('sensor.schmatzrouter_uptime_2')) < timedelta(hours=1) }}",
    secondary="Up since {{ (states('sensor.schmatzrouter_uptime_2')|as_datetime|as_local).strftime('%H:%M') if states('sensor.schmatzrouter_uptime_2') not in ['unknown','unavailable'] }}",
