@@ -9,6 +9,7 @@ Each test below guards one of those.
 """
 from __future__ import annotations
 
+import datetime
 import importlib.util
 import json
 import re
@@ -186,6 +187,53 @@ def test_router_hot_pill_does_not_flicker(mean: str, raw: str, was_on: bool, on:
     env.filters["float"] = to_float
     env.globals.update(states=states.__getitem__, is_state=lambda e, v: states[e] == v)
     pill = next(p for p in build.ALERTS if p["key"] == "router_hot")
+    assert env.from_string(pill["tmpl"]).render() == str(on)
+
+
+@pytest.mark.parametrize(("link", "since_min_ago", "on"), [
+    ("on", 59, True),       # back up within the hour
+    ("on", 61, False),
+    ("off", 600, True),     # no light now: on however old the last start
+    ("on", None, False),    # salt_fiber unavailable: no false alarm
+])
+def test_fiber_dropped_pill(link: str, since_min_ago: int | None, on: bool) -> None:
+    """The box's uptime starting again is the only trace of a drop shorter
+    than a minute's read (30 Nov 2026: 24 s); the pill must catch it from that."""
+    jinja2 = pytest.importorskip("jinja2")
+    now = datetime.datetime(2026, 11, 30, 15, 0, tzinfo=datetime.UTC)
+    since = "unavailable" if since_min_ago is None else (now - datetime.timedelta(minutes=since_min_ago)).isoformat()
+    states = {"binary_sensor.salt_fiber_box_fiber_link": link, "sensor.salt_fiber_box_connected_since": since}
+    env = jinja2.Environment()
+    env.globals.update(states=states.__getitem__, is_state=lambda e, v: states[e] == v, now=lambda: now,
+                       as_datetime=datetime.datetime.fromisoformat, timedelta=datetime.timedelta)
+    pill = next(p for p in build.ALERTS if p["key"] == "fiber_dropped")
+    assert env.from_string(pill["tmpl"]).render() == str(on)
+
+
+@pytest.mark.parametrize(("temp", "was_on", "on"), [
+    ("68.3", False, False),   # where it idles in the closed cupboard
+    ("72.1", False, True),
+    ("71.0", True, True),     # between the limits: keeps its state
+    ("70.0", True, False),
+    ("unavailable", True, False),
+])
+def test_fiber_hot_pill_hysteresis(temp: str, was_on: bool, on: bool) -> None:
+    """The transceiver idles at 67-68 °C and moves by tenths: one limit near
+    there would switch the pill on and off all day."""
+    jinja2 = pytest.importorskip("jinja2")
+    states = {"sensor.salt_fiber_box_transceiver_temperature": temp,
+              "binary_sensor.pill_fiber_hot": "on" if was_on else "off"}
+
+    def to_float(value, default):
+        try:
+            return float(value)
+        except ValueError:
+            return default
+
+    env = jinja2.Environment()
+    env.filters["float"] = to_float
+    env.globals.update(states=states.__getitem__, is_state=lambda e, v: states[e] == v)
+    pill = next(p for p in build.ALERTS if p["key"] == "fiber_hot")
     assert env.from_string(pill["tmpl"]).render() == str(on)
 
 

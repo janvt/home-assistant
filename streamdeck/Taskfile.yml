@@ -158,6 +158,15 @@ tasks:
     cmds:
       - ../.venv-andermatt-live/bin/python -m pytest -p no:homeassistant -p no:socket tests_live {{.CLI_ARGS}}
 
+  # The Salt Fiber integration (salt-fiber/), like Andermatt Live: its own
+  # project, deployed over SSH. Same test harness, so it shares that venv.
+  test:salt-fiber:
+    desc: Run the Salt Fiber integration's tests (a fake box, no network)
+    deps: [test:andermatt-live:venv]
+    dir: ../salt-fiber
+    cmds:
+      - ../.venv-andermatt-live/bin/python -m pytest {{.CLI_ARGS}}
+
   # ── plus (Raspberry Pi, Docker) ───────────────────────────────────────────
   plus:env:
     desc: Create decks/plus/.env from the template
