@@ -237,6 +237,14 @@ def test_fiber_hot_pill_hysteresis(temp: str, was_on: bool, on: bool) -> None:
     assert env.from_string(pill["tmpl"]).render() == str(on)
 
 
+def test_every_pill_icon_exists_in_mdi(mdi_codepoints: dict[str, str]) -> None:
+    """An icon name MDI doesn't have draws an empty chip, with no error
+    anywhere (30 Nov 2026: mdi:fiber-optic and mdi:cash-alert)."""
+    icons = {p["key"]: p["icon"] for p in build.ALERTS if str(p.get("icon", "")).startswith("mdi:")}
+    missing = {k: i for k, i in icons.items() if "{" not in i and i[4:] not in mdi_codepoints}
+    assert missing == {}
+
+
 # ── the row ─────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("slots", range(0, build.MAX_PLACES + 1))
 def test_row_draws_exactly_the_slots_in_use(slots: int) -> None:
