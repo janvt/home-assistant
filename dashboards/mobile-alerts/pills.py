@@ -747,7 +747,7 @@ dict(key="gemsstock_open",link=SKI_LINK,tmpl="{{ is_state('binary_sensor.gemssto
    rule="On when the UniFi router's CPU averages above %d °C over 5 minutes, until that falls to %d °C." % ROUTER_HOT,
    data=[(ROUTER_TEMP_5MIN,"CPU, 5-minute mean"),(ROUTER_TEMP,"CPU temperature"),("sensor.schmatzrouter_cpu_utilization_2","CPU load"),("sensor.schmatzrouter_memory_utilization_2","Memory")],
    hist=[ROUTER_TEMP_5MIN]),
- dict(key="fiber_dropped",group="Maintenance",name="Salt fibre dropped",icon="mdi:fiber-optic",color="red",
+ dict(key="fiber_dropped",group="Maintenance",name="Salt fibre dropped",icon="mdi:connection",color="red",
    tmpl="{{ is_state('"+FIBER_LINK+"','off') or (states('"+FIBER_SINCE+"') not in ['unknown','unavailable'] and now() - as_datetime(states('"+FIBER_SINCE+"')) < timedelta(hours=1)) }}",
    secondary="{% if is_state('"+FIBER_LINK+"','off') %}No light on the fibre now{% else %}Back since {{ (states('"+FIBER_SINCE+"')|as_datetime|as_local).strftime('%H:%M') if states('"+FIBER_SINCE+"') not in ['unknown','unavailable'] }}{% endif %}"
              " · box at {{ states('"+FIBER_TEMP+"')|float(0)|round(1) }} °C",
@@ -799,7 +799,7 @@ dict(key="gemsstock_open",link=SKI_LINK,tmpl="{{ is_state('binary_sensor.gemssto
    rule="On when the Proxmox node has package updates waiting.",
    data=[(PROX+"_node_updates","Updates")],hist=[]),
  # --- vpn
- dict(key="vpn_bill_over_10",group="VPN",name="AWS bill over $10",icon="mdi:cash-alert",color="red",
+ dict(key="vpn_bill_over_10",group="VPN",name="AWS bill over $10",icon="mdi:cash-plus",color="red",
    tmpl="{{ "+f(VPN_BILL)+" >= 10 }}",
    content="${{ "+f(VPN_BILL)+"|int }}",
    secondary="AWS bill ${{ '%.2f'|format("+f(VPN_BILL)+") }} this month · VPN egress beyond the free tier ${{ '%.2f'|format("+f(VPN+"cost_month_to_date")+") }}",
