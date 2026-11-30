@@ -24,8 +24,8 @@
             }
         },
         "error": {
-            "invalid_auth": "The box refused the username or password",
-            "cannot_connect": "The box could not be read"
+            "invalid_auth": "The box at {host} refused the username or password",
+            "cannot_connect": "The box at {host} could not be read: {reason}. Check the address (Salt's factory default 192.168.1.1 is often not it behind your own router), and log out of the box's web page if you are logged in."
         },
         "abort": {
             "already_configured": "This box is already set up",

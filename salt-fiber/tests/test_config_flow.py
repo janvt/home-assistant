@@ -1,5 +1,6 @@
 """Setting up the box from the UI."""
 
+import aiohttp
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 
@@ -40,6 +41,26 @@ async def test_box_not_answering_is_shown(hass, box):
     result = await start(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], GOOD)
     assert result["errors"] == {"base": "cannot_connect"}
+    assert result["description_placeholders"] == {
+        "host": HOST,
+        "reason": "someone else is logged in to the box",
+    }
+
+
+async def test_wrong_address_names_the_address(hass, aioclient_mock):
+    """A wrong address (30 Nov 2026: the suggested 192.168.1.1) looked the same
+    as any other failure; the form must say which address it tried."""
+    aioclient_mock.get(
+        "http://10.0.0.99/login.htm", exc=aiohttp.ClientConnectionError()
+    )
+    result = await start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**GOOD, "host": "10.0.0.99"}
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    placeholders = result["description_placeholders"]
+    assert placeholders["host"] == "10.0.0.99"
+    assert "no answer from http://10.0.0.99" in placeholders["reason"]
 
 
 async def test_same_box_twice_is_refused(hass, box, entry):

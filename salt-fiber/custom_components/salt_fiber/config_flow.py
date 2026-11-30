@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -22,6 +23,7 @@ from custom_components.salt_fiber.box import (
 )
 from custom_components.salt_fiber.const import DEFAULT_HOST, DEFAULT_USERNAME, DOMAIN
 
+_LOGGER = logging.getLogger(__name__)
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
@@ -40,13 +42,21 @@ def user_schema(defaults: Mapping[str, Any]) -> vol.Schema:
 class SaltFiberFlowHandler(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
+    def __init__(self) -> None:
+        self._placeholders = {"host": "", "reason": ""}
+
     async def _read(self, data: dict[str, Any]) -> tuple[FiberStatus | None, str]:
-        """One read of the box with these settings: (status, error key)."""
+        """One read of the box with these settings: (status, error key).  The
+        box's address and the reason go into the form's error text, as a wrong
+        address and someone logged in to the box look the same otherwise."""
+        self._placeholders = {"host": data[CONF_HOST], "reason": ""}
         try:
             return await make_client(self.hass, data).async_status(), ""
         except SaltBoxAuthError:
             return None, "invalid_auth"
-        except SaltBoxError:
+        except SaltBoxError as err:
+            _LOGGER.warning("Salt Fiber Box at %s: %s", data[CONF_HOST], err)
+            self._placeholders["reason"] = str(err)
             return None, "cannot_connect"
 
     async def async_step_user(
@@ -67,6 +77,7 @@ class SaltFiberFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=user_schema(user_input or {}),
             errors=errors,
+            description_placeholders=self._placeholders,
         )
 
     async def async_step_reauth(
@@ -94,4 +105,5 @@ class SaltFiberFlowHandler(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders=self._placeholders,
         )

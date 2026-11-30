@@ -195,7 +195,10 @@ class SaltBoxClient:
                 body = await resp.text(errors="replace")
                 return resp.status, resp.headers.get("Location", ""), body
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise SaltBoxError(f"{path}: {err!r}") from err
+            # Shown in the setup form: say where, and what kind of failure.
+            raise SaltBoxError(
+                f"no answer from {self.base} ({type(err).__name__})"
+            ) from err
 
     async def async_status(self) -> FiberStatus:
         """Log in, read the fiber status, log out."""
