@@ -135,8 +135,12 @@ def _open(pill: dict[str, Any]) -> dict[str, Any]:
 
 
 def back_chips(*extra: dict[str, Any]) -> dict[str, Any]:
-    """Mushroom's back chip, the way every other page of this dashboard starts."""
-    return {"type": "custom:mushroom-chips-card", "chips": [{"type": "back"}, *extra]}
+    """The back arrow every page of this dashboard starts with.  On the Alerts
+    pages it goes straight to the Mobile dashboard: Mushroom's own back chip
+    steps back through every tab opened on the way."""
+    home = {"type": "template", "icon": "mdi:arrow-left",
+            "tap_action": {"action": "navigate", "navigation_path": BACK}}
+    return {"type": "custom:mushroom-chips-card", "chips": [home, *extra]}
 
 
 def group_path(group: str) -> str:
@@ -185,7 +189,7 @@ def group_view(group: str) -> dict[str, Any]:
     sections = [{"type": "grid", "column_span": 2, "cards": top}]
     sections += [_pill_section(p) for p in ALERTS if p["group"] == group]
     return {"title": group, "path": group_path(group), "icon": GROUP_ICONS[group], "type": "sections",
-            "max_columns": 2, "subview": True, "back_path": f"/{DASHBOARD}/{SUBVIEW}", "sections": sections}
+            "max_columns": 2, "subview": True, "back_path": BACK, "sections": sections}
 
 
 def views() -> list[dict[str, Any]]:
