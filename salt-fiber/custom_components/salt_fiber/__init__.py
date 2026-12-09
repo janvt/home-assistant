@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
@@ -42,6 +43,9 @@ class FiberData:
     # When the fiber connection last came up: now minus the box's uptime,
     # held steady between reads (see SINCE_TOLERANCE).
     connected_since: datetime.datetime | None
+    # As the box's login page shows it, e.g. "v1.01.42a build01".  Salt
+    # updates the box remotely, without notice: this is how we see one land.
+    firmware: str | None = None
 
 
 def make_client(hass: HomeAssistant, data: dict) -> SaltBoxClient:
@@ -90,12 +94,30 @@ class SaltFiberCoordinator(DataUpdateCoordinator[FiberData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except SaltBoxError as err:
             raise UpdateFailed(str(err)) from err
+        firmware = self.client.firmware
+        self._update_device_firmware(firmware)
         if not status.link:
-            return FiberData(status, None)
+            return FiberData(status, None, firmware)
         previous = self.data.connected_since if self.data else None
         return FiberData(
-            status, connected_since(previous, dt_util.utcnow(), status.uptime)
+            status,
+            connected_since(previous, dt_util.utcnow(), status.uptime),
+            firmware,
         )
+
+    def _update_device_firmware(self, firmware: str | None) -> None:
+        """Keep the device's firmware current: its DeviceInfo is only read
+        when the entities are added, so an update while Home Assistant runs
+        would otherwise show only after a restart."""
+        if firmware is None:
+            return
+        registry = dr.async_get(self.hass)
+        entry = self.config_entry
+        device = registry.async_get_device_by_identifier(
+            (DOMAIN, entry.unique_id or entry.entry_id), entry.entry_id
+        )
+        if device is not None and device.sw_version != firmware:
+            registry.async_update_device(device.id, sw_version=firmware)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SaltFiberConfigEntry) -> bool:
