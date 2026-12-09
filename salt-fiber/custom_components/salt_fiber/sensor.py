@@ -88,6 +88,12 @@ SENSORS = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.status.voltage,
     ),
+    FiberSensorDescription(
+        key="firmware",
+        translation_key="firmware",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.firmware,
+    ),
 )
 
 

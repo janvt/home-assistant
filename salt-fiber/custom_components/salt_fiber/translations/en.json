@@ -64,6 +64,9 @@
             },
             "voltage": {
                 "name": "Transceiver voltage"
+            },
+            "firmware": {
+                "name": "Firmware"
             }
         }
     }

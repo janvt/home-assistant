@@ -5,12 +5,13 @@ import datetime
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.salt_fiber import connected_since
 from custom_components.salt_fiber.const import UPDATE_INTERVAL
-from tests.conftest import BASE, STATUS_JS
+from tests.conftest import BASE, BOX_MAC, LOGIN_PAGE, STATUS_JS
 
 
 async def setup(hass: HomeAssistant, entry) -> None:
@@ -111,3 +112,28 @@ async def test_box_gone_marks_entities_unavailable(hass, box, entry, freezer):
     await hass.async_block_till_done()
     state = hass.states.get("binary_sensor.salt_fiber_box_fiber_link")
     assert state.state == "unavailable"
+
+
+async def test_firmware_is_a_sensor(hass, box, entry):
+    """Salt updates the box without notice: the sensor's history is the only
+    record of when an update landed."""
+    await setup(hass, entry)
+    state = hass.states.get("sensor.salt_fiber_box_firmware")
+    assert state.state == "v1.01.42a build01"
+
+
+async def test_a_firmware_update_shows_without_a_restart(hass, box, entry, freezer):
+    """The device's DeviceInfo is read only when the entities are added: a
+    new version must still reach the sensor and the device page."""
+    await setup(hass, entry)
+    box.login_page = LOGIN_PAGE.replace("v1.01.42a build01", "v1.01.43 build02")
+    freezer.tick(UPDATE_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.salt_fiber_box_firmware").state == (
+        "v1.01.43 build02"
+    )
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        ("salt_fiber", BOX_MAC.lower()), entry.entry_id
+    )
+    assert device.sw_version == "v1.01.43 build02"

@@ -47,6 +47,7 @@ class FakeBox:
     def __init__(self, aioclient_mock) -> None:
         self.mock = aioclient_mock
         self.status_js = STATUS_JS
+        self.login_page = LOGIN_PAGE
         self.login_error: str | None = None
         self.logged_in = False
         self.logouts = 0
@@ -68,7 +69,7 @@ class FakeBox:
     async def answer(self, method, url, data):
         path = url.path
         if path == "/login.htm":
-            return self._ok(method, url, LOGIN_PAGE)
+            return self._ok(method, url, self.login_page)
         if path == "/login.cgi":
             if self.login_error:
                 return self._redirect(method, url, f"/login.htm?err={self.login_error}")

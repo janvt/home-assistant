@@ -23,6 +23,7 @@ One device, *Salt Fiber Box*:
 | *Transceiver temperature* | °C |
 | *Optical Rx power* | dBm: light arriving from Salt. XGS-PON copes down to about −28 dBm; this box reads about −14.6 |
 | *Optical Tx power*, *Laser bias current*, *Transceiver voltage* | Diagnostics: dBm, mA, V |
+| *Firmware* | Diagnostic: the version the box's login page shows, e.g. `v1.01.42a build01`. Salt updates the box remotely and publishes no release notes, so this sensor's history is the only record of when an update landed. The device's firmware follows it while Home Assistant runs |
 
 *Connected since* is held steady between reads (`SINCE_TOLERANCE`, 30 s):
 reads land a second or two apart, and a new value every minute would look like
