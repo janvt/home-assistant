@@ -13,7 +13,7 @@ Whether a lift or slope is open is read from the status class of its row
 (``status-2`` open, ``status-1`` closed, ``status-3`` in preparation) rather
 than from its German label.
 
-Source: Andermatt-Sedrun Sport AG, https://beta.andermatt-sedrun-disentis.ch
+Source: Andermatt-Sedrun Sport AG, https://live.andermatt-sedrun-disentis.ch
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import aiohttp
 
 _LOGGER = logging.getLogger(__name__)
 
-BASE_URL = "https://beta.andermatt-sedrun-disentis.ch"
+BASE_URL = "https://live.andermatt-sedrun-disentis.ch"
 PAGE_URL = BASE_URL + "/{page}/{sector}"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 # One more try after this long when the site does not answer, rather than the

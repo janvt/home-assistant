@@ -2,11 +2,12 @@
 
 A Home Assistant integration for the lifts, slopes, snow and car parks of
 **Andermatt+Sedrun+Disentis**, read from the resort's
-[A+S+D Live Dashboard](https://beta.andermatt-sedrun-disentis.ch).
+[A+S+D Live Dashboard](https://live.andermatt-sedrun-disentis.ch).
 
 Not affiliated with Andermatt-Sedrun Sport AG. The dashboard has no API: its
 pages are read the way a browser gets them, three per sector every 10 minutes.
-The site is a beta and can change; the live checks (below) notice when it does.
+The site was a beta at `beta.andermatt-sedrun-disentis.ch` until December 2026
+and can still change; the live checks (below) notice when it does.
 
 ## Entities
 
