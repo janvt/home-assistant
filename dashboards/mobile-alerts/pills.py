@@ -420,6 +420,41 @@ ALERTS=[
          ("sensor.bedroom_bedroom_shades_temperature","Chip temperature"),("sensor.bedroom_dew_point","Bedroom dew point"),
          ("sensor.bedroom_conduit_condensation_margin","Conduit margin")],
    hist=["sensor.bedroom_bedroom_shades_signal_strength","sensor.bedroom_conduit_condensation_margin"]),
+# The same box, from the weather side. The margin is outside air minus the
+# bedroom's dew point, so it assumes the conduit's outer end sits at outside
+# temperature: a pessimistic stand-in that is on for most of a cold week, and
+# it can't see whether plugging the conduit helped (nothing about the conduit
+# goes into it). Shown anyway as a data point; dismiss it when it's noise.
+# The risk sensor is a UI Threshold helper on the margin (below 0, 0.5 °C hysteresis).
+ dict(key="conduit_condensation",link=MOBILE_LINK.format("bedroom"),group="Maintenance",name="Bedroom conduit can condense",icon="mdi:water-alert-outline",color="blue",
+   tmpl="{{ is_state('binary_sensor.bedroom_conduit_condensation_risk','on') }}",
+   secondary="Outside {{ states('sensor.ruuvi_outside_temperature')|float(0)|round(1) }} °C, bedroom dew point {{ states('sensor.bedroom_dew_point') }} °C"
+             " · margin {{ states('sensor.bedroom_conduit_condensation_margin') }} °C",
+   summary="{{ 'Margin ' ~ states('sensor.bedroom_conduit_condensation_margin') ~ ' °C' }}",
+   rule="On when the outside air is colder than the bedroom's dew point (the margin below 0 °C, off again above 0.5 °C), so the outer end of the blind conduit into the bedroom shades' box could condense. A worst case: the conduit is never quite as cold as the outside air, and the number doesn't change if the conduit is plugged.",
+   data=[("sensor.bedroom_conduit_condensation_margin","Conduit margin"),("sensor.ruuvi_outside_temperature","Outside"),
+         ("sensor.bedroom_dew_point","Bedroom dew point"),("sensor.bedroom_bedroom_shades_temperature","Relay chip temperature")],
+   hist=["sensor.bedroom_conduit_condensation_margin"]),
+# Every Shelly relay in a wall box (and the hallway Pro 1PM in the board).
+# Both sensors are UI helpers: a Min/max (max) over the relays' chip
+# temperatures with a Threshold on it (above 70 °C, 3 °C hysteresis), and a
+# binary sensor group of their overheating/overpowering/overvoltage/overcurrent flags.
+ dict(key="relay_protection",group="Maintenance",name="Relay protection tripped",icon="mdi:flash-alert",color="red",
+   tmpl="{{ is_state('binary_sensor.wall_relay_protection_tripped','on') }}",
+   secondary="{{ expand('binary_sensor.wall_relay_protection_tripped') | selectattr('state','eq','on') | map(attribute='name') | join(', ') }}",
+   rule="On when any wall relay's own protection trips: overheating, overpowering, overvoltage or overcurrent.",
+   data=[("binary_sensor.wall_relay_protection_tripped","Any relay tripped"),("sensor.wall_relay_hottest_temperature","Hottest relay")],
+   hist=["binary_sensor.wall_relay_protection_tripped"]),
+ dict(key="relay_hot",group="Maintenance",name="Wall relay running hot",icon="mdi:fire-alert",color="orange",
+   tmpl="{{ is_state('binary_sensor.wall_relay_running_hot','on') }}",
+   secondary="{{ state_attr(state_attr('sensor.wall_relay_hottest_temperature','max_entity_id'),'friendly_name') or 'A relay' }} at {{ states('sensor.wall_relay_hottest_temperature') }} °C",
+   summary="{{ 'Hottest ' ~ states('sensor.wall_relay_hottest_temperature') ~ ' °C' }}",
+   rule="On when the hottest wall relay's chip is above 70 °C, until it falls to 67 °C. At idle the Plus 2PMs sit around 50–55 °C, the Gen4s around 43–45 °C.",
+   data=[("sensor.wall_relay_hottest_temperature","Hottest relay"),("sensor.kitchen_spots_switch_0_device_temperature","Kitchen spots"),
+         ("sensor.shellyplus2pm_cc7b5c894ba4_device_temperature","Kitchen shades"),("sensor.guest_bedroom_shades_device_temperature","Guest bedroom shades"),
+         ("sensor.bedroom_bedroom_shades_temperature","Bedroom shades"),("sensor.shelly2pmg4_58e6c53c1f54_temperature","Living room shades"),
+         ("sensor.bathroom_spot_temperature","Bathroom lights"),("sensor.hallway_spots_switch_0_device_temperature","Hallway spots")],
+   hist=["sensor.wall_relay_hottest_temperature"]),
  dict(key="guest_down",group="Proxmox",name="Guest down",icon="mdi:server-remove",color="red",
    tmpl=DOWN_GUESTS+"{{ ns.d | count > 0 }}",
    secondary=DOWN_GUESTS+"{{ ns.d | join(', ') }}",

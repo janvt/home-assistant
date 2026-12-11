@@ -66,6 +66,16 @@ dashboard's Earthquakes page.
   an hour after the box's fibre connection comes back up; the second turns on
   above 72 °C and off at 70 °C (`FIBER_HOT`), as the transceiver idles at
   67–68 °C. Until the integration is set up, both stay off.
+- **Wall relay running hot** and **Relay protection tripped** read two UI
+  helpers over every Shelly relay: a Min/max (max) of their chip temperatures
+  with a Threshold on it (on above 70 °C, off at 67 °C), and a binary sensor
+  group of their overheating/overpowering/overvoltage/overcurrent flags.
+  `sync.py` doesn't create these; a renamed or new relay has to be added to
+  them in the HA UI.
+- **Bedroom conduit can condense** reads the UI Threshold helper on the conduit
+  margin (outside air minus the bedroom's dew point, on below 0 °C). It's a
+  worst case, on for most of a cold week: a data point, dismiss it when it's
+  noise.
 - `sync.py` can also create template and History stats helpers (`TEMPLATES`,
   `HISTORY_STATS`); none are defined at the moment.
 - A pill with `content` shows that template next to its icon in the row, e.g.
