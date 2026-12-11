@@ -160,7 +160,7 @@ async def test_a_sector_is_read_from_its_three_pages(client, site):
     assert (sector.slopes_open, len(sector.slopes)) == (6, 17)
     assert sector.slopes_open_length == 6400 + 640 + 592 + 2080 + 560 + 1200
     assert sector.snow_depth == 40
-    assert sector.url == "https://beta.andermatt-sedrun-disentis.ch/start/gemsstock"
+    assert sector.url == "https://live.andermatt-sedrun-disentis.ch/start/gemsstock"
     assert len(site.mock_calls) == 3
 
 
