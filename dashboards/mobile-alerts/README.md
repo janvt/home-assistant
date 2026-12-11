@@ -133,7 +133,7 @@ editor.
 
 The pills read entities from all over the house: MeteoSwiss (the forked
 integration, including its forecast summary, warning and radar rain and hail sensors), SLF bulletins and IMIS
-stations, Bergfex, Aqara/Zigbee door and temperature sensors, the Nuki lock,
+stations, Andermatt Live, Aqara/Zigbee door and temperature sensors, the Nuki lock,
 Athom plugs, the ultimatesensor, Blitzortung, FOEN river data, MeteoSwiss pollen, Proxmox (node, guests, storages), FlightRadar24, SED earthquakes, Swiss public
 transport, Workday (Uri and Zürich), calendars (birthdays, Swiss holidays,
 copebit, copebit vacations, iCloud Home, ZAKU waste collection: cardboard only), Meross

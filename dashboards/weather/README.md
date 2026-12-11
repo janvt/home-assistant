@@ -2,11 +2,11 @@
 
 The **Weather** dashboard (`/dashboard-weather`), built from the forked
 [MeteoSwiss integration](https://github.com/janvt/homeassistant-meteoswiss)
-plus SLF, Andermatt Live, Bergfex, the Andermatt webcams and the SED's earthquakes.
+plus SLF, Andermatt Live, the Andermatt webcams and the SED's earthquakes.
 
 | File | What |
 |------|------|
-| [`locations.py`](locations.py) | The places and what each has: weather and rain stations, webcams, ski areas, the SLF bulletin, IMIS stations. **The source of truth.** |
+| [`locations.py`](locations.py) | The places and what each has: weather and rain stations, webcams, Andermatt Live lift sectors, the SLF bulletin, IMIS stations. **The source of truth.** |
 | [`build.py`](build.py) | Builds the whole dashboard config from `locations.py`. Pure functions. |
 | [`sync.py`](sync.py) | Pushes it to Home Assistant. |
 
@@ -33,9 +33,7 @@ plus SLF, Andermatt Live, Bergfex, the Andermatt webcams and the SED's earthquak
   Andermatt adds the
   webcams, the SLF bulletin, the lifts of Gemsstock and Andermatt-Oberalppass
   from Andermatt Live (`andermatt-live/`: open lifts with their rides, open
-  slopes, snow), both Bergfex ski areas and the Bergfex snow maps with their
-  colour legend (hidden while bergfex refuses Home Assistant, as it has since
-  17 November 2026), and the IMIS stations Gütsch, Culmatsch and Gross Schijen.
+  slopes, snow), and the IMIS stations Gütsch, Culmatsch and Gross Schijen.
 - **Earthquakes** (`/dashboard-weather/earthquakes`, from the Overview's
   Earthquake details button): a map of every quake the Swiss Seismological
   Service (SED) located within 150 km in the last 30 days, the latest and the
