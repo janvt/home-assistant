@@ -91,6 +91,8 @@ integration's radius.
   "Trail closed nearby" pill and the notifications. Holding runs
   `scripts/trail_closure_toggle_mute.yaml` with the chip's place, as chips
   can't name entities that come and go; paste it into `scripts.yaml` once.
+  Unused chips are hidden by `sensor.trail_closures_listed`, a UI template
+  helper counting every closure listed, which `sync.py` creates.
 - **Map:** every closure's nearest point, with home.
 - **Every closure:** the reason, until when, whether a detour is signposted,
   and the canton's own words, with a link; then the count over 30 days.
