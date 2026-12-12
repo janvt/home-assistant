@@ -72,6 +72,10 @@ dashboard's Earthquakes page.
   group of their overheating/overpowering/overvoltage/overcurrent flags.
   `sync.py` doesn't create these; a renamed or new relay has to be added to
   them in the HA UI.
+- **Trail closed nearby** (`trail_closed`, in Rivers beside the dog walk)
+  reads the Swiss Trail Closures integration: on while a hiking trail within
+  its radius of home is closed, those muted on the Infrastructure dashboard's
+  Trails view left out. The row shows how many; the card opens that view.
 - **Bedroom conduit can condense** reads the UI Threshold helper on the conduit
   margin (outside air minus the bedroom's dew point, on below 0 °C). It's a
   worst case, on for most of a cold week: a data point, dismiss it when it's

@@ -78,6 +78,27 @@ slopes, snow and car parks of Andermatt+Sedrun+Disentis, from the Andermatt
 Live integration (`andermatt-live/` in this repository, copied over SSH), which
 reads the resort's beta Live Dashboard every 10 minutes.
 
+The **Trails** view (`/dashboard-infrastructure/trails`) has the hiking
+trails closed near home, from the Swiss Trail Closures integration
+([janvt/homeassistant-swiss-trail-closures](https://github.com/janvt/homeassistant-swiss-trail-closures),
+HACS): FEDRO's closures and detours, as SchweizMobil shows them, within the
+integration's radius.
+
+- **Trail closures:** how many are in force, a chip per closure, nearest
+  first: red closed now, amber announced, grey muted. **Hold a chip to mute
+  it** (or unmute it): a closure lasting months on a trail you never take.
+  A muted one stays on the map and in the list but leaves the count, the
+  "Trail closed nearby" pill and the notifications. Holding runs
+  `scripts/trail_closure_toggle_mute.yaml` with the chip's place, as chips
+  can't name entities that come and go; paste it into `scripts.yaml` once.
+- **Map:** every closure's nearest point, with home.
+- **Every closure:** the reason, until when, whether a detour is signposted,
+  and the canton's own words, with a link; then the count over 30 days.
+- **Notifications:** `automations/trail_closure_alerts.yaml` tells the phone
+  when a closure nearby is announced, starts, moves its dates (extended,
+  mostly) or ends; muted ones stay quiet. Each has a **Mute** button, and
+  tapping it opens this view.
+
 - **Overview:** a row per sector (Gemsstock, Andermatt-Oberalppass,
   Oberalppass-Dieni, Sedrun, Disentis): open or not, lifts and slopes open of
   all (with how many are in preparation, 🟠, when any are), km of slopes

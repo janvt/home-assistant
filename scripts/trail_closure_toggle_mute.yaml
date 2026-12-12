@@ -1,0 +1,33 @@
+# Paste into scripts.yaml (or the script editor's YAML mode). Needs the Swiss
+# Trail Closures integration (github.com/janvt/homeassistant-swiss-trail-closures).
+# Holding a closure's chip on the Infrastructure dashboard's Trails view runs
+# this with the chip's place: the chips can't name a closure's entity, as
+# closures come and go. `closures` must stay the template TRAIL_CLOSURES in
+# dashboards/infrastructure/build.py (tests/test_trail_closures.py checks), or
+# a hold mutes another closure than the one held.
+trail_closure_toggle_mute:
+  alias: Mute or unmute a trail closure
+  description: >-
+    Mutes the trail closure at this place on the Trails view (nearest first),
+    or unmutes it. A muted closure stays on the map but leaves the count, the
+    pill and the notifications.
+  icon: mdi:volume-off
+  mode: queued
+  fields:
+    index:
+      name: Place
+      description: The closure's place in the list, nearest first, from 0.
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 50
+  sequence:
+    - variables:
+        entity: >-
+          {% set ns = namespace(c=[]) %}{% for g in states.geo_location | selectattr('attributes.source', 'eq', 'swiss_trail_closures') %}{% set ns.c = ns.c + [{'d': g.state | float(999), 'g': g}] %}{% endfor %}{% set closures = ns.c | sort(attribute='d') | map(attribute='g') | list %}{{ closures[index | int].entity_id if closures | count > index | int else '' }}
+    - condition: template
+      value_template: "{{ entity != '' }}"
+    - action: swiss_trail_closures.toggle_mute
+      target:
+        entity_id: "{{ entity }}"

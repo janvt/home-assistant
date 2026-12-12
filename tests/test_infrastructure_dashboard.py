@@ -21,7 +21,8 @@ spec = importlib.util.spec_from_file_location("infrastructure_build", HERE / "bu
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 CONFIG = build.build()
-USED = set(re.findall(r"\b(?:sensor|binary_sensor|camera|update|calendar|switch|text|button)\.[a-z0-9_]+", json.dumps(CONFIG)))
+USED = set(re.findall(r"\b(?:sensor|binary_sensor|camera|update|calendar|switch|text|button|script)\.[a-z0-9_]+",
+                      json.dumps(CONFIG)))
 
 
 def test_build_is_plain_json() -> None:
@@ -58,9 +59,9 @@ def test_every_andermatt_entity_is_shown() -> None:
     assert set(build.SKI_ENTITIES) <= USED, sorted(set(build.SKI_ENTITIES) - USED)
 
 
-def test_only_the_gotthard_pass_flight_and_andermatt_entities() -> None:
+def test_only_the_gotthard_pass_flight_andermatt_and_trail_entities() -> None:
     known = (set(build.ENTITIES) | set(build.PASS_ENTITIES) | {build.PASSES_LAST_UPDATE}
-             | set(build.FLIGHT_ENTITIES) | set(build.SKI_ENTITIES))
+             | set(build.FLIGHT_ENTITIES) | set(build.SKI_ENTITIES) | set(build.TRAIL_ENTITIES))
     assert USED <= known, sorted(USED - known)
 
 

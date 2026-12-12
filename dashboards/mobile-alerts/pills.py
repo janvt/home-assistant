@@ -297,12 +297,22 @@ WINDGALLEN_LINK=WEATHER_LINK.format("mtn-gross-windgallen")
 OBERALPPASS_LINK=WEATHER_LINK.format("mtn-oberalppass")
 FLIGHTS_LINK="/dashboard-infrastructure/flights"
 SKI_LINK="/dashboard-infrastructure/andermatt"     # Andermatt Live: lifts, slopes, snow
+TRAILS_LINK="/dashboard-infrastructure/trails"     # Swiss Trail Closures: map, list, mute
 MOBILE_LINK="/dashboard-mobile/{}"
 FELT=("{% set ns = namespace(q=[]) %}{% for g in states.geo_location | selectattr('attributes.source','eq','sed_earthquakes') %}"
       "{% set m = g.attributes.magnitude|float(0) %}{% set d = g.state|float(999) %}"
       "{% set t = ((g.attributes.time or '') ~ '+00:00')|as_datetime(none) %}"
       "{% if t and now() - t < timedelta(hours=24) and (m >= 3.5 or (m >= 2.5 and d <= 50)) %}{% set ns.q = ns.q + [g] %}{% endif %}"
       "{% endfor %}{% set felt = ns.q | sort(attribute='attributes.magnitude', reverse=true) %}")
+# Swiss Trail Closures: the hiking trails closed within its radius of home.
+# The sensor counts those in force, the muted ones left out (mute them on the
+# Trails view); `closures` lists them, nearest first, without `ends` when
+# the site gives no date. Keep in step with TRAILS
+# in dashboards/infrastructure/build.py.
+TRAILS="sensor.outside_trail_closures_near_schmatzhome"
+TRAILS_LIST=("{% for c in state_attr('"+TRAILS+"','closures') or [] %}{{ c.title }} {{ c.distance_km }} km"
+             "{{ ' (until ' ~ strptime(c.ends, '%Y-%m-%d').strftime('%-d %b') ~ ')' if c.get('ends') }}{{ ', ' if not loop.last }}"
+             "{% else %}None in force{% endfor %}")
 MAINS="binary_sensor.mains_power"
 UPS_PCT="sensor.anker_757_battery_estimate"
 UPS_LOAD="input_number.anker_757_load_on_battery"
@@ -543,6 +553,13 @@ ALERTS=[
    data=[(CO2_MEAN,"CO₂, 10 min mean"),("sensor.ultimatesensor_scd41_co2","CO₂ now"),("sensor.ultimatesensor_voc_index","VOC index"),("sensor.ultimatesensor_nox_index","NOx index"),("sensor.ultimatesensor_pm_2_5mm_weight_concentration","PM2.5")],
    hist=[CO2_MEAN,"sensor.ultimatesensor_scd41_co2"]),
  # --- forecast
+ dict(key="trail_closed",link=TRAILS_LINK,group="Rivers",name="Trail closed nearby",icon="mdi:sign-direction-remove",color="orange",
+   tmpl="{{ states('"+TRAILS+"')|int(0) > 0 }}",
+   content="{{ states('"+TRAILS+"')|int(0) }}",
+   secondary=TRAILS_LIST,
+   summary="{{ states('"+TRAILS+"')|int(0) }} in force, {{ (state_attr('"+TRAILS+"','upcoming') or [])|count }} announced, {{ (state_attr('"+TRAILS+"','muted') or [])|count }} muted, within {{ state_attr('"+TRAILS+"','radius_km') }} km.",
+   rule="On while a hiking trail within the Swiss Trail Closures radius of home is closed (FEDRO, as SchweizMobil shows it), the ones you muted on the Trails view left out. Hold a closure there to mute a trail you never take.",
+   data=[(TRAILS,"Closures in force")],hist=[TRAILS]),
  dict(key="reuss_high",link=RIVERS_LINK,group="Rivers",name="Reuss too high for the dog walk",icon="mdi:dog-side",color="blue",
    tmpl="{{ states('"+REUSS+"_discharge') not in ['unknown','unavailable'] and states('"+REUSS+"_discharge')|float(0) >= states('"+REUSS_LIMIT+"')|float(9999) }}",
    secondary="{{ states('"+REUSS+"_discharge')|float(0)|round(0)|int }} m³/s at Seedorf (your limit {{ states('"+REUSS_LIMIT+"')|int }}) · 24 h max {{ state_attr('"+REUSS+"_discharge','max_24h')|float(0)|round(0)|int }} · level {{ states('"+REUSS+"_level') }} m",
