@@ -69,7 +69,7 @@ def test_holding_a_chip_mutes_the_closure_at_its_place() -> None:
     template = SCRIPT["sequence"][0]["variables"]["entity"]
     assert [render(template, index=i) for i in range(4)] == [
         "geo_location.tomasee", "geo_location.wildheupfad", "geo_location.gratweg", ""]
-    chips = [BUILD.trail_chip(i) for i in range(4)]
+    chips = [BUILD.trail_chip(i)["chip"] for i in range(4)]
     assert [render(c["content"]) for c in chips] == ["Tomasee · 2.4 km", "Wildheupfad · 4.8 km",
                                                      "Gratweg · 10.2 km", ""]
     assert [c["hold_action"]["data"]["index"] for c in chips] == [0, 1, 2, 3]
@@ -77,16 +77,41 @@ def test_holding_a_chip_mutes_the_closure_at_its_place() -> None:
 
 
 def test_a_chip_shows_muted_announced_and_closed() -> None:
-    colours = [render(BUILD.trail_chip(i)["icon_color"]) for i in range(4)]
+    colours = [render(BUILD.trail_chip(i)["chip"]["icon_color"]) for i in range(4)]
     assert colours == ["grey", "amber", "red", ""]
-    assert render(BUILD.trail_chip(0)["icon"]) == "mdi:volume-off"
-    assert render(BUILD.trail_chip(3)["icon"]) == ""
+    assert render(BUILD.trail_chip(0)["chip"]["icon"]) == "mdi:volume-off"
+
+
+def test_a_chip_without_a_closure_is_hidden() -> None:
+    """Mushroom draws an empty template chip as an empty pill (5 of them on
+    the Trails view, with 7 closures): each is shown only while the count of
+    closures listed, muted and announced too, is past its place."""
+    helper = next(t for t in BUILD.TEMPLATES if t["entity"] == BUILD.TRAILS_LISTED)
+    assert render(helper["tmpl"]) == str(len(NEAR))
+
+    def shown(index: int, listed: int) -> bool:
+        (condition,) = BUILD.trail_chip(index)["conditions"]
+        assert condition["entity"] == BUILD.TRAILS_LISTED
+        return str(listed) in condition["state"]
+
+    assert [shown(i, 3) for i in range(5)] == [True, True, True, False, False]
+    assert shown(BUILD.TRAIL_CHIPS - 1, 40)
+    assert not shown(0, 0)
+
+
+def test_the_count_helper_is_named_as_its_entity() -> None:
+    """HA makes the entity id from the helper's name: another name, another
+    id, and every chip stays hidden."""
+    for helper in BUILD.TEMPLATES:
+        slug = helper["name"].lower().replace(" ", "_")
+        assert helper["entity"] == f"{helper['kind']}.{slug}"
 
 
 def test_there_are_chips_enough() -> None:
     chips = [card for section in BUILD.build()["views"][-1]["sections"] for card in section["cards"]
              if card["type"] == "custom:mushroom-chips-card"]
     assert len(chips[0]["chips"]) == BUILD.TRAIL_CHIPS >= 10
+    assert chips[0]["visibility"] == BUILD.trail_chip(0)["conditions"]
 
 
 def test_the_list_says_why_and_until_when() -> None:

@@ -7,6 +7,8 @@ The old config goes to backups/ first. Like the other syncs, it refuses to
 save a dashboard naming an entity HA doesn't have (`--allow-missing` overrides).
 It also refuses to drop a view made in the HA UI, which build.py doesn't make
 (`--drop-views` overrides): put it in build.py first, as passes.json is.
+First it makes the UI template helpers in build.TEMPLATES (the count of trail
+closures the Trails view's chips hide by), or sets their template.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ import build
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from ha_client import HA, load_env, save_dashboard, states  # noqa: E402
+from ha_client import HA, load_env, save_dashboard, states, sync_helper  # noqa: E402
 
 ENTITY = re.compile(r"\b(?:sensor|binary_sensor|camera|update|calendar|switch|text|button|script)\.[a-z0-9_]+")
 
@@ -48,6 +50,13 @@ def main() -> None:
             return
         ha.call({"type": "lovelace/dashboards/create", "url_path": build.DASHBOARD, "title": build.TITLE,
                  "icon": build.ICON, "mode": "storage", "require_admin": False, "show_in_sidebar": True})
+
+    registry = {e["entity_id"]: e.get("config_entry_id") for e in ha.call({"type": "config/entity_registry/list"})}
+    for helper in build.TEMPLATES:
+        what = sync_helper(ha, registry.get(helper["entity"]), helper["kind"], helper["name"], helper["tmpl"],
+                           {}, args.apply)
+        if what != "same":
+            print(f"{what} {helper['entity']}" + ("" if args.apply else " (dry run)"))
 
     new = build.build()
     missing = sorted(set(ENTITY.findall(json.dumps(new))) - set(states(ha)))

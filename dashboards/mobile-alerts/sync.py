@@ -31,39 +31,12 @@ from typing import Any
 import build
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ha_client import HA, load_env, save_dashboard  # noqa: E402
+from ha_client import HA, load_env, save_dashboard, sync_helper  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OLD_SCRIPT = "pill_toggle_dismiss"
 INSTALL = ("the alert_pills integration isn't installed: in HACS, add https://github.com/janvt/home-assistant "
            "as a custom repository (type Integration), download Alert Pills and restart Home Assistant")
-
-
-def current_template(ha: HA, entry_id: str) -> tuple[str, str]:
-    """(flow id, template) of an open options flow on a template helper."""
-    flow = ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
-    field = next(f for f in flow["data_schema"] if f["name"] == "state")
-    return flow["flow_id"], (field.get("description") or {}).get("suggested_value", "")
-
-
-def sync_helper(ha: HA, entry_id: str | None, kind: str, title: str, template: str,
-                extra: dict[str, Any], apply: bool) -> str:
-    if entry_id is None:
-        if apply:
-            flow = ha.rest("POST", "/api/config/config_entries/flow", {"handler": "template"})
-            ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}", {"next_step_id": kind})
-            ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}",
-                    {"name": title, "state": template, **extra})
-        return "create"
-    flow_id, now = current_template(ha, entry_id)
-    if now == template:
-        ha.rest("DELETE", f"/api/config/config_entries/options/flow/{flow_id}")
-        return "same"
-    if apply:
-        ha.rest("POST", f"/api/config/config_entries/options/flow/{flow_id}", {"state": template, **extra})
-    else:
-        ha.rest("DELETE", f"/api/config/config_entries/options/flow/{flow_id}")
-    return "update"
 
 
 def ensure_entry(ha: HA, apply: bool) -> bool:

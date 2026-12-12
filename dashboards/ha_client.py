@@ -72,3 +72,33 @@ def save_dashboard(ha: HA, url_path: str, old: dict[str, Any], new: dict[str, An
 
 def states(ha: HA) -> dict[str, dict[str, Any]]:
     return {s["entity_id"]: s for s in ha.call({"type": "get_states"})}
+
+
+def current_template(ha: HA, entry_id: str) -> tuple[str, str]:
+    """(flow id, template) of an open options flow on a template helper."""
+    flow = ha.rest("POST", "/api/config/config_entries/options/flow", {"handler": entry_id})
+    field = next(f for f in flow["data_schema"] if f["name"] == "state")
+    return flow["flow_id"], (field.get("description") or {}).get("suggested_value", "")
+
+
+def sync_helper(ha: HA, entry_id: str | None, kind: str, title: str, template: str,
+                extra: dict[str, Any], apply: bool) -> str:
+    """A UI template helper (`kind`: sensor, binary_sensor, ...) with this
+    template: created when `entry_id` is None, else its template set. Says
+    what it did, or would do without `apply`: create, update or same."""
+    if entry_id is None:
+        if apply:
+            flow = ha.rest("POST", "/api/config/config_entries/flow", {"handler": "template"})
+            ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}", {"next_step_id": kind})
+            ha.rest("POST", f"/api/config/config_entries/flow/{flow['flow_id']}",
+                    {"name": title, "state": template, **extra})
+        return "create"
+    flow_id, now = current_template(ha, entry_id)
+    if now == template:
+        ha.rest("DELETE", f"/api/config/config_entries/options/flow/{flow_id}")
+        return "same"
+    if apply:
+        ha.rest("POST", f"/api/config/config_entries/options/flow/{flow_id}", {"state": template, **extra})
+    else:
+        ha.rest("DELETE", f"/api/config/config_entries/options/flow/{flow_id}")
+    return "update"

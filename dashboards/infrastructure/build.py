@@ -715,7 +715,12 @@ TRAILS = "sensor.outside_trail_closures_near_schmatzhome"
 TRAILS_SOURCE = "swiss_trail_closures"
 TRAILS_PATH = "trails"
 TRAILS_MUTE = "script.trail_closure_toggle_mute"
-TRAIL_ENTITIES = [TRAILS, TRAILS_MUTE]
+# How many closures there are, muted and announced ones too: Mushroom's
+# template chip doesn't hide when empty, so each chip sits in a conditional
+# chip on this, as the alert pills' row does. A UI template helper, created by
+# sync.py.
+TRAILS_LISTED = "sensor.trail_closures_listed"
+TRAIL_ENTITIES = [TRAILS, TRAILS_MUTE, TRAILS_LISTED]
 # How many closures the chips can hold: there are 7 within 10 km at most so
 # far. The list under them has every one.
 TRAIL_CHIPS = 12
@@ -728,17 +733,29 @@ TRAIL_CLOSURES = ("{% set ns = namespace(c=[]) %}"
                   "{% set closures = ns.c | sort(attribute='d') | map(attribute='g') | list %}")
 
 
+# The UI template helpers sync.py makes: entity, kind, name, template.
+TEMPLATES = [dict(entity=TRAILS_LISTED, kind="sensor", name="Trail closures listed",
+                  tmpl=f"{{{{ states.geo_location | selectattr('attributes.source', 'eq', '{TRAILS_SOURCE}') "
+                       "| list | count }}")]
+
+
 def _trail_date(value: str) -> str:
     """An ISO date attribute as "17 Dec"."""
     return f"strptime({value}, '%Y-%m-%d').strftime('%-d %b')"
 
 
+def _listed_from(index: int) -> list[dict[str, Any]]:
+    """While more than `index` closures are listed. Mushroom's conditional chip
+    matches states, not ranges: "more than i" is the list of counts above."""
+    return [{"condition": "state", "entity": TRAILS_LISTED, "state": [str(n) for n in range(index + 1, 100)]}]
+
+
 def trail_chip(index: int) -> dict[str, Any]:
     """The closure at this place: red when in force, amber when to come, grey
-    and silenced when muted. Hidden (no icon, no content) past the last.
+    and silenced when muted; shown only while there is one at this place.
     Attributes without a value are left out of the state, hence .get."""
     at = TRAIL_CLOSURES + f"{{% set g = closures[{index}] if closures | count > {index} else none %}}"
-    return {"type": "template",
+    return {"type": "conditional", "conditions": _listed_from(index), "chip": {"type": "template",
             "icon": at + "{% if g %}{{ 'mdi:volume-off' if g.attributes.get('muted') else "
                          "g.attributes.get('icon') or 'mdi:sign-direction-remove' }}{% endif %}",
             "icon_color": at + "{% if g %}{{ 'grey' if g.attributes.get('muted') else 'red' if "
@@ -746,7 +763,7 @@ def trail_chip(index: int) -> dict[str, Any]:
             "content": at + "{% if g %}{{ g.name }} · {{ g.state }} km{% endif %}",
             "tap_action": {"action": "none"},
             "hold_action": {"action": "perform-action", "perform_action": TRAILS_MUTE,
-                            "data": {"index": index}}}
+                            "data": {"index": index}}}}
 
 
 def trails_list() -> str:
@@ -772,7 +789,8 @@ def trails_now_section() -> dict[str, Any]:
          "content": f"{{{{ state_attr('{TRAILS}', 'upcoming') | count }}}} to come · "
                     f"{{{{ state_attr('{TRAILS}', 'muted') | count }}}} muted · "
                     f"within {{{{ state_attr('{TRAILS}', 'radius_km') }}}} km"},
-        {"type": "custom:mushroom-chips-card", "chips": [trail_chip(i) for i in range(TRAIL_CHIPS)]},
+        {"type": "custom:mushroom-chips-card", "chips": [trail_chip(i) for i in range(TRAIL_CHIPS)],
+         "visibility": _listed_from(0)},
         {"type": "markdown", "content": "<small>Red: closed now. Amber: announced. Grey: muted, left out of "
                                         "the count, the pill and the notifications. Hold one to mute or "
                                         "unmute it.</small>"},
