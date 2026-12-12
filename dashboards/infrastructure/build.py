@@ -3,7 +3,7 @@ tunnels around us. The Gotthard view has the road tunnel; the Roads view the
 Axenstrasse and the closures of the A2 and A4, each way; the Passes view the
 alpine passes nearby; the Flights view the planes overhead, from FlightRadar24;
 the Andermatt view the lifts, slopes, snow and car parks of
-Andermatt+Sedrun+Disentis.
+Andermatt+Sedrun+Disentis; the Trails view the hiking trails closed near home.
 
 `build()` returns the whole config, owned by the script: a
 card added in the UI is gone after the next sync.
@@ -22,6 +22,14 @@ The Andermatt view comes from the Andermatt Live integration (andermatt-live/
 in this repository), which reads the resort's beta Live Dashboard. Its lifts
 and slopes are listed by markdown tables built from each sector's device, so
 one the site adds shows up without a change here.
+
+The Trails view comes from the Swiss Trail Closures integration
+(github.com/janvt/homeassistant-swiss-trail-closures): FEDRO's closures and
+detours of the hiking (and cycling) networks within its radius of home, a
+geo_location entity each. They come and go, so the view lists them with
+templates over those entities, nearest first; holding one mutes it (a
+long-lived closure of a trail never taken), through
+scripts/trail_closure_toggle_mute.yaml.
 """
 from __future__ import annotations
 
@@ -701,6 +709,94 @@ def ski_history_section() -> dict[str, Any]:
     ]}
 
 
+# Swiss Trail Closures. The sensor counts the closures in force, the muted
+# ones left out; its id has the area of the integration's device in front.
+TRAILS = "sensor.outside_trail_closures_near_schmatzhome"
+TRAILS_SOURCE = "swiss_trail_closures"
+TRAILS_PATH = "trails"
+TRAILS_MUTE = "script.trail_closure_toggle_mute"
+TRAIL_ENTITIES = [TRAILS, TRAILS_MUTE]
+# How many closures the chips can hold: there are 7 within 10 km at most so
+# far. The list under them has every one.
+TRAIL_CHIPS = 12
+# The closures, nearest first, as `closures`. The state is the distance as a
+# string, which sorts "10.2" before "2.4": hence the dicts. The mute script
+# picks the closure held by its place in this same list.
+TRAIL_CLOSURES = ("{% set ns = namespace(c=[]) %}"
+                  f"{{% for g in states.geo_location | selectattr('attributes.source', 'eq', '{TRAILS_SOURCE}') %}}"
+                  "{% set ns.c = ns.c + [{'d': g.state | float(999), 'g': g}] %}{% endfor %}"
+                  "{% set closures = ns.c | sort(attribute='d') | map(attribute='g') | list %}")
+
+
+def _trail_date(value: str) -> str:
+    """An ISO date attribute as "17 Dec"."""
+    return f"strptime({value}, '%Y-%m-%d').strftime('%-d %b')"
+
+
+def trail_chip(index: int) -> dict[str, Any]:
+    """The closure at this place: red when in force, amber when to come, grey
+    and silenced when muted. Hidden (no icon, no content) past the last.
+    Attributes without a value are left out of the state, hence .get."""
+    at = TRAIL_CLOSURES + f"{{% set g = closures[{index}] if closures | count > {index} else none %}}"
+    return {"type": "template",
+            "icon": at + "{% if g %}{{ 'mdi:volume-off' if g.attributes.get('muted') else "
+                         "g.attributes.get('icon') or 'mdi:sign-direction-remove' }}{% endif %}",
+            "icon_color": at + "{% if g %}{{ 'grey' if g.attributes.get('muted') else 'red' if "
+                               "g.attributes.get('started') else 'amber' }}{% endif %}",
+            "content": at + "{% if g %}{{ g.name }} · {{ g.state }} km{% endif %}",
+            "tap_action": {"action": "none"},
+            "hold_action": {"action": "perform-action", "perform_action": TRAILS_MUTE,
+                            "data": {"index": index}}}
+
+
+def trails_list() -> str:
+    """Each closure, nearest first: why, until when, the detour, and what the
+    site says, in the integration's language."""
+    return (TRAIL_CLOSURES + "{% for g in closures %}{% set a = g.attributes %}"
+            "**{{ g.name }}** · {{ g.state }} km{{ ' · 🔇 muted' if a.get('muted') }}\n"
+            "{{ a.get('reason_text') or 'Closed' }}"
+            "{{ ' · from ' ~ " + _trail_date("a.starts") + " if not a.get('started') and a.get('starts') }}"
+            "{{ ' · until ' ~ " + _trail_date("a.ends") + " if a.get('ends') }}"
+            "{{ ' · ' ~ a.duration if not a.get('ends') and not a.get('starts') and a.get('duration') }}"
+            " · {{ 'detour signposted' if a.get('detour') else 'no detour' }}\n"
+            "<small>{{ a.get('description') or '' }}"
+            "{{ ' [More](' ~ a.link ~ ')' if a.get('link') }}</small>\n\n"
+            "{% else %}No closures within the radius.{% endfor %}")
+
+
+def trails_now_section() -> dict[str, Any]:
+    return {"type": "grid", "cards": [
+        heading("Trail closures", "mdi:sign-direction-remove"),
+        tile(TRAILS, "In force", icon="mdi:sign-direction-remove"),
+        {"type": "markdown", "grid_options": {"columns": 6},
+         "content": f"{{{{ state_attr('{TRAILS}', 'upcoming') | count }}}} to come · "
+                    f"{{{{ state_attr('{TRAILS}', 'muted') | count }}}} muted · "
+                    f"within {{{{ state_attr('{TRAILS}', 'radius_km') }}}} km"},
+        {"type": "custom:mushroom-chips-card", "chips": [trail_chip(i) for i in range(TRAIL_CHIPS)]},
+        {"type": "markdown", "content": "<small>Red: closed now. Amber: announced. Grey: muted, left out of "
+                                        "the count, the pill and the notifications. Hold one to mute or "
+                                        "unmute it.</small>"},
+    ]}
+
+
+def trails_map_section() -> dict[str, Any]:
+    return {"type": "grid", "column_span": 2, "cards": [
+        heading("Map", "mdi:map-marker-path"),
+        {"type": "map", "geo_location_sources": [TRAILS_SOURCE], "entities": ["zone.home"],
+         "default_zoom": 12, "grid_options": {"columns": 12, "rows": 8}},
+    ]}
+
+
+def trails_list_section() -> dict[str, Any]:
+    return {"type": "grid", "column_span": 2, "cards": [
+        heading("Every closure", "mdi:format-list-bulleted"),
+        {"type": "markdown", "content": trails_list()},
+        {"type": "markdown", "content": "<small>From FEDRO (ASTRA), as SchweizMobil shows them; the cantons "
+                                        "report them. Read every 4 hours.</small>"},
+        hist({TRAILS: "In force"}, "Closures in force, last 30 days", 720),
+    ]}
+
+
 def build() -> dict[str, Any]:
     return {"views": [
         {"title": "Gotthard", "path": "gotthard", "icon": "mdi:tunnel", "type": "sections", "max_columns": 3,
@@ -717,4 +813,6 @@ def build() -> dict[str, Any]:
                       airport_section(), flights_history_section()]},
         {"title": "Andermatt", "path": "andermatt", "icon": "mdi:gondola", "type": "sections", "max_columns": 3,
          "sections": [ski_overview_section(), *(sector_section(k) for k in SECTORS), ski_history_section()]},
+        {"title": "Trails", "path": TRAILS_PATH, "icon": "mdi:hiking", "type": "sections", "max_columns": 3,
+         "sections": [trails_now_section(), trails_map_section(), trails_list_section()]},
     ]}
