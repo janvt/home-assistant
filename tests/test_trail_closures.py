@@ -1,6 +1,8 @@
 """Trail closures near home: the Infrastructure dashboard's Trails view, the
-pill, the mute script and the notifications, all reading the Swiss Trail
-Closures integration (github.com/janvt/homeassistant-swiss-trail-closures).
+pill and the mute script, all reading the Swiss Trail Closures integration
+(github.com/janvt/homeassistant-swiss-trail-closures). The notifications are
+an automation made in the HA UI from the integration's own blueprint, tested
+there.
 
 Closures come and go, so the view finds them by template, and holding a chip
 mutes the closure at that place through a script. If the view and the script
@@ -29,7 +31,6 @@ def _load(name: str, path):
 BUILD = _load("infrastructure_build_trails", ROOT / "dashboards" / "infrastructure" / "build.py")
 PILLS = _load("mobile_alerts_pills_trails", ROOT / "dashboards" / "mobile-alerts" / "pills.py")
 SCRIPT = yaml.safe_load((ROOT / "scripts" / "trail_closure_toggle_mute.yaml").read_text())["trail_closure_toggle_mute"]
-AUTOMATION = yaml.safe_load((ROOT / "automations" / "trail_closure_alerts.yaml").read_text())
 
 
 def closure(entity: str, km: str, name: str, **attributes) -> SimpleNamespace:
@@ -140,75 +141,3 @@ def test_the_pill_lists_closures_in_force() -> None:
     assert e.from_string(PILLS.TRAILS_LIST).render() == "Tomasee 2.4 km (until 17 Dec), Gratweg 10.2 km"
     e.globals["state_attr"] = lambda entity, name: None
     assert e.from_string(PILLS.TRAILS_LIST).render() == "None in force"
-
-
-# --- The notifications -------------------------------------------------------
-
-
-def event(kind: str, **extra) -> dict:
-    return {"type": kind, "key": "abc", "title": "Tomasee", "entity_id": "geo_location.tomasee",
-            "reason_text": "Falling rocks", "detour": True, "distance_km": 2.4, "starts": None,
-            "ends": "2026-12-17", "duration": "bis 17.12.2026", "muted": False, **extra}
-
-
-def notify(data: dict) -> dict:
-    """The title, message and actions sent for this event."""
-    default = AUTOMATION["actions"][0]["default"]
-    variables = {"prefix": AUTOMATION["variables"]["prefix"], "trigger": {"event": {"data": data}}}
-    for name, template in default[0]["variables"].items():
-        # HA keeps a variable that is one template of an object as the object.
-        variables[name] = data if name == "e" else render(str(template), **variables).strip()
-    sent = default[1]["data"]
-    return {"title": variables["title"], "message": variables["message"],
-            "actions": render(sent["data"]["actions"], **variables).strip()}
-
-
-def test_muted_closures_stay_quiet() -> None:
-    trigger = next(t for t in AUTOMATION["triggers"] if t["id"] == "closure")
-    assert trigger["event_type"] == "swiss_trail_closures_closure"
-    assert trigger["event_data"] == {"muted": False}
-
-
-def test_a_closure_starting() -> None:
-    sent = notify(event("started"))
-    assert sent["title"] == "Trail closed: Tomasee"
-    assert sent["message"] == "Falling rocks until 17 Dec. 2.4 km away, detour signposted."
-    assert "MUTE_TRAIL_CLOSURE:geo_location.tomasee" in sent["actions"]
-
-
-def test_a_closure_announced() -> None:
-    sent = notify(event("reported", starts="2026-12-20", ends=None, duration="ab 20.12.2026", detour=False))
-    assert sent["title"] == "Trail closure announced: Tomasee"
-    assert sent["message"] == "Falling rocks from 20 Dec. 2.4 km away, no detour."
-
-
-def test_a_closure_without_dates_says_its_duration() -> None:
-    sent = notify(event("started", ends=None, duration="bis auf Weiteres"))
-    assert sent["message"] == "Falling rocks, bis auf Weiteres. 2.4 km away, detour signposted."
-
-
-def test_a_closure_extended() -> None:
-    sent = notify(event("changed", ends="2026-12-31", previous_ends="2026-12-17", previous_starts=None))
-    assert sent["title"] == "Trail closure changed: Tomasee"
-    assert sent["message"] == "Falling rocks, now until 31 Dec (was 17 Dec). 2.4 km away, detour signposted."
-
-
-def test_an_ended_closure_has_no_mute_button() -> None:
-    """Its entity is gone: there is nothing left to mute."""
-    sent = notify(event("ended", entity_id=None))
-    assert sent["title"] == "Trail open again: Tomasee"
-    assert sent["message"] == "No longer closed (falling rocks), 2.4 km away."
-    assert sent["actions"] == "[]"
-
-
-def test_the_mute_button_mutes_its_closure() -> None:
-    prefix = AUTOMATION["variables"]["prefix"]
-    mute = AUTOMATION["actions"][0]["choose"][0]["sequence"][0]
-    assert mute["action"] == "swiss_trail_closures.mute"
-    data = {"action": f"{prefix}geo_location.tomasee"}
-    assert render(mute["target"]["entity_id"], prefix=prefix,
-                  trigger={"event": {"data": data}}) == "geo_location.tomasee"
-    condition = AUTOMATION["conditions"][0]["value_template"]
-    assert render(condition, prefix=prefix, trigger={"id": "mute", "event": {"data": data}}).strip() == "True"
-    other = {"action": "SNOOZE_FLIGHT"}
-    assert render(condition, prefix=prefix, trigger={"id": "mute", "event": {"data": other}}).strip() == "False"
