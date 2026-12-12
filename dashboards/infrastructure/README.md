@@ -96,10 +96,13 @@ integration's radius.
 - **Map:** every closure's nearest point, with home.
 - **Every closure:** the reason, until when, whether a detour is signposted,
   and the canton's own words, with a link; then the count over 30 days.
-- **Notifications:** `automations/trail_closure_alerts.yaml` tells the phone
-  when a closure nearby is announced, starts, moves its dates (extended,
-  mostly) or ends; muted ones stay quiet. Each has a **Mute** button, and
-  tapping it opens this view.
+- **Notifications:** the automation "Trail closure alerts", made in the HA
+  UI from the integration's own blueprint (Trail closure notifications; its
+  README has the import button), like the road closure notices: it holds
+  the phone's device id, so it isn't kept here. It tells the phone when a
+  closure nearby is announced, starts, moves its dates or ends; muted ones
+  stay quiet. Each has a **Mute** button, and tapping it opens this view
+  (Opens: `/dashboard-infrastructure/trails`).
 
 - **Overview:** a row per sector (Gemsstock, Andermatt-Oberalppass,
   Oberalppass-Dieni, Sedrun, Disentis): open or not, lifts and slopes open of
