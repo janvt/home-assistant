@@ -1,0 +1,99 @@
+# The Festavia's season switch and timer. Lives in the HA UI (automations.yaml);
+# this is a copy. See festavia/README.md for how the Festavia pieces fit together.
+#
+# The `dropped` branch is a safety net, not the fix: the Festavia went off when Jan
+# left because script.turn_off_all_lights switched off its five segment entities
+# (all five off turns the whole string off). That script now excludes them
+# (scripts/turn_off_all_lights.yaml). The template condition reads the off's
+# context: an off asked for by a user, an automation or a script carries a
+# user_id or parent_id, one that comes from the bridge on its own carries neither.
+alias: Balcony Christmas lights
+description: >-
+  Festavia on the balcony while input_boolean.balcony_christmas is on. On at sunset, or when
+  the switch goes on while it's dark, with the look and brightness set on the dashboard (script.festavia_apply_look;
+  'Auto' means Ice when Altdorf reports snow, Classic otherwise). At sunset it also starts
+  script.festavia_rotate_looks. Stays on all night (festivity is for the people); off at sunrise
+  or when the switch goes off. Safety net: if the Festavia goes off while it should be on
+  and nobody in HA asked for it (e.g. something switching off all five segments, which turns
+  the whole string off), it is turned back on.
+id: '1797012317442'
+mode: queued
+triggers:
+  - trigger: sun
+    event: sunset
+    id: sunset
+  - trigger: state
+    entity_id: input_boolean.balcony_christmas
+    to: 'on'
+    id: switched_on
+  - trigger: sun
+    event: sunrise
+    id: 'off'
+  - trigger: state
+    entity_id: input_boolean.balcony_christmas
+    to: 'off'
+    id: 'off'
+  - trigger: state
+    entity_id: light.festavia
+    from: 'on'
+    to: 'off'
+    id: dropped
+conditions: []
+actions:
+  - choose:
+      - alias: Turn on with the chosen look
+        conditions:
+          - condition: trigger
+            id:
+              - sunset
+              - switched_on
+          - condition: state
+            entity_id: input_boolean.balcony_christmas
+            state: 'on'
+          - condition: or
+            conditions:
+              - condition: trigger
+                id: sunset
+              - condition: state
+                entity_id: sun.sun
+                state: below_horizon
+        sequence:
+          - action: script.festavia_apply_look
+          - if:
+              - condition: trigger
+                id: sunset
+            then:
+              - alias: Rotate through the looks all evening
+                action: script.turn_on
+                target:
+                  entity_id: script.festavia_rotate_looks
+      - alias: Turn off
+        conditions:
+          - condition: trigger
+            id: 'off'
+        sequence:
+          - action: script.turn_off
+            target:
+              entity_id: script.festavia_rotate_looks
+          - action: light.turn_off
+            target:
+              entity_id: light.festavia
+      - alias: Put it back on when something else switched it off
+        conditions:
+          - condition: trigger
+            id: dropped
+          - condition: state
+            entity_id: input_boolean.balcony_christmas
+            state: 'on'
+          - condition: state
+            entity_id: sun.sun
+            state: below_horizon
+          - alias: Not asked for by a user or an HA automation/script
+            condition: template
+            value_template: >-
+              {{ trigger.to_state.context.user_id is none and trigger.to_state.context.parent_id
+              is none }}
+        sequence:
+          - delay:
+              seconds: 2
+          - action: script.festavia_apply_look

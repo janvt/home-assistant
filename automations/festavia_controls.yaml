@@ -1,0 +1,45 @@
+# Applies the Festavia's dashboard controls. Lives in the HA UI
+# (automations.yaml); this is a copy. See festavia/README.md.
+alias: 'Festavia: controls'
+description: >-
+  Applies the Festavia settings from the dashboard: a new look in input_select.festavia_look
+  is put on at once, and input_number.festavia_brightness is applied to the whole string (keeps
+  the gradient or effect). Only while the Festavia is on; otherwise the choice waits for the
+  next time it comes on.
+id: '1797017031220'
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: input_select.festavia_look
+    id: look
+    not_to:
+      - unavailable
+      - unknown
+  - trigger: state
+    entity_id: input_number.festavia_brightness
+    id: brightness
+    not_to:
+      - unavailable
+      - unknown
+conditions:
+  - condition: state
+    entity_id: light.festavia
+    state: 'on'
+actions:
+  - choose:
+      - alias: New look
+        conditions:
+          - condition: trigger
+            id: look
+        sequence:
+          - action: script.festavia_apply_look
+      - alias: New brightness
+        conditions:
+          - condition: trigger
+            id: brightness
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.festavia
+            data:
+              brightness_pct: "{{ states('input_number.festavia_brightness') | int(80) }}"

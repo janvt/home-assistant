@@ -1,0 +1,61 @@
+# The Festavia's helpers, for reference. They were made in the HA UI (Settings >
+# Helpers), so don't load this as a package: the same ids would collide with the
+# UI ones. Recreate them in the UI from these values if they're ever lost.
+# None has an `initial`, so the choices on the dashboard survive a restart.
+input_boolean:
+  balcony_christmas:
+    name: Balcony Christmas
+    icon: mdi:pine-tree
+  festavia_chase:
+    name: Festavia chase
+    icon: mdi:run-fast
+input_number:
+  festavia_brightness:
+    name: Festavia brightness
+    min: 5
+    max: 100
+    step: 5
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:brightness-6
+  festavia_chase_interval:
+    name: Festavia chase interval
+    min: 1
+    max: 15
+    step: 1
+    mode: slider
+    unit_of_measurement: s
+    icon: mdi:timer-outline
+  festavia_rotate_interval:
+    name: Festavia rotate interval
+    min: 1
+    max: 30
+    step: 1
+    mode: slider
+    unit_of_measurement: min
+    icon: mdi:timer-sync-outline
+input_select:
+  festavia_look:
+    name: Festavia look
+    icon: mdi:palette
+    options:
+      - Auto (snow → Ice)
+      - Classic
+      - Candy cane
+      - Red & gold
+      - Christmas tree
+      - Aurora
+      - Deep aurora
+      - Nebula
+      - Pink
+      - Alpenglow
+      - Rainbow
+      - Ice
+      - Snowfall
+      - Gold glisten
+      - Pink glisten
+      - Warm sparkle
+      - Prism
+      - Opal
+      - Fire
+      - Candle
