@@ -24,10 +24,11 @@ EARTHQUAKES: dict[str, Any] = _loc["EARTHQUAKES"]
 DASHBOARD = "dashboard-weather"
 BASE = f"/{DASHBOARD}"
 WARN_LEVELS = ["yellow", "orange", "red"]
-# Bergfex's legend for its fresh-snow maps. The colours cycle, so the same
-# hue means two different amounts: the note under the legend says so.
-SNOW_SCALE = [("#DBFE4B", 1), ("#43E749", 5), ("#FFB805", 10), ("#5CFDC6", 15), ("#00BEFF", 20), ("#005DFF", 30),
-              ("#FF68FE", 40), ("#FFFF39", 50), ("#FF7806", 70), ("#FF1B82", 90), ("#791280", 120)]
+# The trigger template sensor in packages/snowfall.yaml.
+LAST_SNOWFALL = "sensor.gemsstock_last_snowfall"
+# MeteoSwiss's snowfall forecast per point: sensor suffix, column heading.
+SNOW_PERIODS = [("snow_tonight", "Tonight"), ("snow_next_24_hours", "24 h"), ("snow_next_48_hours", "48 h"),
+                ("snow_until_the_day_after_tomorrow", "Until day after tomorrow")]
 IMIS_NAMES = {"snow_height": "Snow depth", "new_snow_1d": "New snow 24 h", "air_temperature": "Air temp",
               "snow_surface_temperature": "Snow surface", "humidity": "Humidity", "wind_speed": "Wind",
               "wind_gust": "Gusts", "wind_direction": "Direction"}
@@ -180,9 +181,8 @@ def overview_section(loc: dict[str, Any]) -> dict[str, Any]:
           if loc.get("slf") else []),
         *([tile(f"sensor.slf_imis_{loc['imis'][0]}_snow_height", f"Snow {IMIS[loc['imis'][0]]['name']} (measured)",
                 icon="mdi:snowflake", tap_action=t)] if loc.get("imis") else []),
-        *[tile(f"sensor.{k}_snow_mountain", f"{n} snow", icon="mdi:snowflake", tap_action=t,
-               visibility=[available(f"sensor.{k}_status")])
-          for k, n in loc.get("ski", [])],
+        *[tile(f"sensor.{k}_snow_depth", f"{n} snow", icon="mdi:snowflake", tap_action=t)
+          for k, n in loc.get("lifts", [])[:1]],
         *[tile(f"sensor.{k}_lifts_open", f"{n} lifts open", icon="mdi:gondola", tap_action=t)
           for k, n in loc.get("lifts", [])],
         details_button(loc["title"], t),
@@ -200,22 +200,6 @@ def compare_section() -> dict[str, Any]:
         g([sensor(l, "sun_irradiation") for l in LOCATIONS], "Irradiation (48 h)", 6),
         g([sensor(l, "pressure_qnh") for l in LOCATIONS], "Pressure QNH (48 h)", 6),
     ]}
-
-
-def snow_legend() -> str:
-    return ("**Fresh snow, from (cm)**\n\n"
-            + "| " + " | ".join(f'<font color="{c}">██</font>' for c, _ in SNOW_SCALE) + " |\n"
-            + "|" + ":-:|" * len(SNOW_SCALE) + "\n"
-            + "| " + " | ".join(str(v) for _, v in SNOW_SCALE) + " |\n\n"
-            + "<small>The scale repeats: yellow and orange appear twice (1 / 50 cm and 10 / 70 cm) — check the "
-              "neighbouring colours. Blue-grey shading is rain (1–40+ l/m²). Day maps cover 24 h from 07:00; "
-              "the 48–144 h maps are totals from today 07:00. Andermatt lies just west of Disentis/Mustér. "
-              "Source: GeoSphere Austria / bergfex.</small>")
-
-
-def available(entity: str) -> dict[str, Any]:
-    """A visibility condition: shown unless the entity is unavailable."""
-    return {"condition": "state", "entity": entity, "state_not": ["unavailable", "unknown"]}
 
 
 def lifts_markdown(k: str) -> str:
@@ -255,41 +239,37 @@ def lift_sections(loc: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def ski_sections(loc: dict[str, Any]) -> list[dict[str, Any]]:
-    out = []
-    for k, name in loc.get("ski", []):
-        def e(x: str) -> str:
-            return f"sensor.{k}_{x}"
-        out.append({"type": "grid", "visibility": [available(e("status"))], "cards": [
-            {"type": "heading", "heading": f"Ski area {name} (bergfex)", "icon": "mdi:ski",
-             "badges": [{"type": "entity", "entity": e("status"), "show_state": True, "show_icon": True}]},
-            tile(e("snow_mountain"), "Snow mountain", icon="mdi:image-filter-hdr"),
-            tile(e("snow_valley"), "Snow valley", icon="mdi:home-variant"),
-            tile(e("new_snow"), "New snow", icon="mdi:snowflake-alert"),
-            tile(e("last_snowfall"), "Last snowfall", icon="mdi:calendar-clock"),
-            tile(e("snow_condition"), "Snow", icon="mdi:snowflake-variant"),
-            tile(e("slope_condition"), "Slopes", icon="mdi:ski"),
-            tile(e("lifts_open_count"), "Lifts open", icon="mdi:gondola"),
-            tile(e("slopes_open_km"), "Slopes open", icon="mdi:map-marker-distance"),
-            tile(e("avalanche_warning"), "Avalanche", icon="mdi:alert"),
-            tile(e("status"), "Season", icon="mdi:calendar-range",
-                 state_content=["state", "winter_season_start", "winter_season_end"]),
-            tile(e("last_update"), "Report updated", icon="mdi:update"),
-            hist([e("snow_mountain"), e("snow_valley")], "Snow depth (30 days)", 720)]})
-    if loc.get("ski"):
-        # Bergfex's maps cover the whole country and are identical for every
-        # resort, so one resort's set is enough.
-        k = loc["ski"][0][0]
-        days = ["today", "tomorrow", "day 3", "day 4", "day 5", "day 6"]
-        out.append({"type": "grid", "column_span": 2, "visibility": [available(f"sensor.{k}_status")], "cards": [
-            {"type": "heading", "heading": "Snow forecast Switzerland (bergfex)", "icon": "mdi:map"},
-            {"type": "markdown", "grid_options": {"columns": 12}, "content": snow_legend()},
-            cam(f"image.{k}_summary_image_48h", name="Fresh snow – next 48 h", grid_options={"columns": 12}),
-            *[cam(f"image.{k}_summary_image_{h}h", name=f"Next {h} h", grid_options={"columns": 3})
-              for h in (72, 96, 120, 144)],
-            *[cam(f"image.{k}_forecast_image_day_{d}", name=f"24 h from 07:00 {days[d]}", grid_options={"columns": 4})
-              for d in range(6)]]})
-    return out
+def snow_forecast_table(points: list[tuple[str, str]]) -> str:
+    """MeteoSwiss's forecast snowfall at each point, with its lowest freezing
+    level in the next 48 hours: one row per point."""
+    head = "| | " + " | ".join(h for _, h in SNOW_PERIODS) + " | Lowest freezing level |\n"
+    head += "|:--|" + "--:|" * (len(SNOW_PERIODS) + 1) + "\n"
+    rows = []
+    for p, name in points:
+        cells = [f"{{{{ states('sensor.{p}_{k}') }}}} {{{{ state_attr('sensor.{p}_{k}', 'unit_of_measurement') or '' }}}}"
+                 for k, _ in SNOW_PERIODS]
+        cells.append(f"{{{{ states('sensor.{p}_lowest_freezing_level_next_48_hours') | float(0) | round(0) | int }}}} m")
+        rows.append(f"| {name} | " + " | ".join(cells) + " |")
+    return (head + "\n".join(rows) + "\n\n<small>MeteoSwiss's local forecast; Gemsstock is its point at "
+            "Pizzo Centrale (2999 m), next to the summit.</small>")
+
+
+def snow_forecast_section(loc: dict[str, Any]) -> dict[str, Any]:
+    """What comes next, from MeteoSwiss and the SLF, and when it last snowed."""
+    points = loc["snow_forecast"]
+
+    def slf(x: str) -> str:
+        return f"sensor.slf_avalanche_{x}_{loc['slf']}"
+    return {"type": "grid", "cards": [
+        {"type": "heading", "heading": "Snow forecast", "icon": "mdi:weather-snowy-heavy"},
+        tile(slf("new_snow_forecast"), "New snow forecast (SLF)", icon="mdi:snowflake-alert"),
+        tile(slf("snowfall_limit"), "Snowfall limit (SLF)", icon="mdi:arrow-collapse-down"),
+        tile(slf("new_snow_last_24h"), "New snow 24 h (SLF)", icon="mdi:snowflake"),
+        tile(LAST_SNOWFALL, "Last snowfall Gemsstock", icon="mdi:calendar-clock",
+             state_content=["state", "new_snow"]),
+        {"type": "markdown", "grid_options": {"columns": 12}, "content": snow_forecast_table(points)},
+        hist([f"sensor.{p}_snow_next_48_hours" for p, _ in points], "Snowfall next 48 h, as forecast (7 days)",
+             168)]}
 
 
 def slf_section(sfx: str) -> dict[str, Any]:
@@ -451,7 +431,7 @@ def location_view(loc: dict[str, Any]) -> dict[str, Any]:
             *[cam(c, grid_options={"columns": 12}) for c in loc["cams"]]]}] if loc.get("cams") else []),
         *([slf_section(loc["slf"])] if loc.get("slf") else []),
         *lift_sections(loc),
-        *ski_sections(loc),
+        *([snow_forecast_section(loc)] if loc.get("snow_forecast") else []),
         *[imis_section(x) for x in loc.get("imis", [])],
         *([lightning_section(loc["lightning"])] if loc.get("lightning") else []),
         normals_section(loc),

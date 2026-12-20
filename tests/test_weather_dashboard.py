@@ -13,6 +13,7 @@ import json
 import sys
 
 import pytest
+import yaml
 
 from conftest import ROOT
 
@@ -147,3 +148,56 @@ def test_earthquake_pill_matches_the_page() -> None:
     assert f"'{build.EARTHQUAKES['source']}'" in pills["FELT"]
     pill = next(p for p in pills["ALERTS"] if p["key"] == "earthquake_felt")
     assert pill["link"] == pills["QUAKES_LINK"]
+
+
+# ── Snow forecast and last snowfall (in place of Bergfex) ───────────────────
+def _snowfall() -> dict:
+    return yaml.safe_load((ROOT / "packages" / "snowfall.yaml").read_text())["template"][0]
+
+
+def _slugify(name: str) -> str:
+    return "_".join(name.lower().split())
+
+
+def test_last_snowfall_tile_reads_the_package_sensor() -> None:
+    """The dashboard names the sensor by entity id, the package by its name:
+    rename one and the tile shows 'Entity not available' for good."""
+    sensor = _snowfall()["sensor"][0]
+    assert build.LAST_SNOWFALL == f"sensor.{_slugify(sensor['name'])}"
+    assert build.LAST_SNOWFALL in set(_walk(CONFIG, "entity"))
+
+
+def test_last_snowfall_listens_to_a_sector_on_the_dashboard() -> None:
+    """The trigger reads an Andermatt Live sector's new snow: a sector dropped
+    from the dashboard (or renamed) leaves the date frozen, with no error."""
+    trigger = _snowfall()["triggers"][0]
+    sectors = {f"sensor.{k}_new_snow_24_h" for l in build.LOCATIONS for k, _ in l.get("lifts", [])}
+    assert trigger["entity_id"] in sectors
+    assert {"unavailable", "unknown"} <= set(trigger["not_from"]) & set(trigger["not_to"]), \
+        "an outage would stamp today as a snowfall"
+
+
+@pytest.mark.parametrize(("before", "after", "counts"), [
+    ("0", "15", True),     # a fresh report of new snow
+    ("2", "15", True),     # a new, different amount
+    ("15", "15", False),   # an attribute-only change: not a new report
+    ("2", "0", False),     # the report goes back to no new snow
+    ("0", "0", False),
+])
+def test_only_a_new_report_of_new_snow_counts(before: str, after: str, counts: bool) -> None:
+    """The resort repeats its last report for days: only a change to an amount
+    above 0 is a snowfall, or the date would move every day."""
+    jinja2 = pytest.importorskip("jinja2")
+    cond = _snowfall()["conditions"][0]["value_template"]
+    out = jinja2.Environment().from_string(cond).render(
+        trigger={"to_state": {"state": after}, "from_state": {"state": before}})
+    assert out.strip() == str(counts)
+
+
+def test_snow_forecast_points_are_meteoswiss_entries() -> None:
+    """Each row of the forecast table reads a MeteoSwiss entry's sensors by its
+    slug: one that isn't a location or mountain is a row of 'unknown'."""
+    known = {build.slug(l) for l in build.LOCATIONS} | {m["slug"] for m in build.MOUNTAINS}
+    points = [p for l in build.LOCATIONS for p, _ in l.get("snow_forecast", [])]
+    assert points
+    assert set(points) <= known

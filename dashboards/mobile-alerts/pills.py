@@ -688,8 +688,7 @@ dict(key="ptarmigan",link=ANDERMATT_LINK,group="Forecast",name="Ptarmigan",icon=
    secondary="{{ 'Strong south föhn' if is_state('"+FOHN_OUTLOOK+"','strong_south') else 'South föhn' }} likely: {{ states('"+FOHN_DIFF+"') }} hPa more pressure in Lugano than Kloten",
    rule="On when the pressure in Lugano is at least 4 hPa above Kloten's (8 for strong), which drives south föhn, while Altdorf has no föhn yet. It often comes hours before the wind.",
    data=[(FOHN_DIFF,"Lugano − Kloten"),(FOHN_OUTLOOK,"Outlook"),("sensor.altdorf_fohn","Föhn index now")],hist=[FOHN_DIFF]),
-# From the Andermatt Live integration (andermatt-live/): bergfex refuses Home
-# Assistant since 17 November 2026.
+# From the Andermatt Live integration (andermatt-live/).
 dict(key="gemsstock_open",link=SKI_LINK,tmpl="{{ is_state('binary_sensor.gemsstock_open','on') }}",group="Mountains",name="Gemsstock open",icon="mdi:gondola",color="green",
    secondary="{{ states('sensor.gemsstock_lifts_open') }} of {{ state_attr('sensor.gemsstock_lifts_open','total') }} lifts, {{ states('sensor.gemsstock_slopes_open_length')|float(0)|round(1) }} km of slopes · Gütsch: {{ states('sensor.andermatt_oberalppass_lifts_open') }} lifts",
    rule="On while at least one Gemsstock lift runs, according to the resort's Live Dashboard.",
