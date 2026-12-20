@@ -2,11 +2,11 @@
 
 The **Weather** dashboard (`/dashboard-weather`), built from the forked
 [MeteoSwiss integration](https://github.com/janvt/homeassistant-meteoswiss)
-plus SLF, Andermatt Live, Bergfex, the Andermatt webcams and the SED's earthquakes.
+plus SLF, Andermatt Live, the Andermatt webcams and the SED's earthquakes.
 
 | File | What |
 |------|------|
-| [`locations.py`](locations.py) | The places and what each has: weather and rain stations, webcams, ski areas, the SLF bulletin, IMIS stations. **The source of truth.** |
+| [`locations.py`](locations.py) | The places and what each has: weather and rain stations, webcams, Andermatt Live sectors, snow forecast points, the SLF bulletin, IMIS stations. **The source of truth.** |
 | [`build.py`](build.py) | Builds the whole dashboard config from `locations.py`. Pure functions. |
 | [`sync.py`](sync.py) | Pushes it to Home Assistant. |
 
@@ -33,9 +33,12 @@ plus SLF, Andermatt Live, Bergfex, the Andermatt webcams and the SED's earthquak
   Andermatt adds the
   webcams, the SLF bulletin, the lifts of Gemsstock and Andermatt-Oberalppass
   from Andermatt Live (`andermatt-live/`: open lifts with their rides, open
-  slopes, snow), both Bergfex ski areas and the Bergfex snow maps with their
-  colour legend (hidden while bergfex refuses Home Assistant, as it has since
-  17 November 2026), and the IMIS stations Gütsch, Culmatsch and Gross Schijen.
+  slopes, snow), a Snow forecast (the SLF's new-snow forecast and snowfall
+  limit, MeteoSwiss's forecast snowfall and lowest freezing level for
+  Andermatt, Oberalppass and Pizzo Centrale, and the Gemsstock's last snowfall
+  from [`packages/snowfall.yaml`](../../packages/snowfall.yaml)), and the IMIS
+  stations Gütsch, Culmatsch and Gross Schijen. Bergfex used to fill this
+  part; it has refused Home Assistant since 17 November 2026 and is gone.
 - **Earthquakes** (`/dashboard-weather/earthquakes`, from the Overview's
   Earthquake details button): a map of every quake the Swiss Seismological
   Service (SED) located within 150 km in the last 30 days, the latest and the

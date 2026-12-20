@@ -1,0 +1,34 @@
+# Gemsstock last snowfall: the day the resort last reported new snow, in place of
+# Bergfex's "Last snowfall" (bergfex refuses Home Assistant since 17 November 2026).
+# Lives in /config/packages/snowfall.yaml. Shown in the Weather dashboard's Snow
+# forecast section (dashboards/weather/build.py, LAST_SNOWFALL).
+#
+# Reads Andermatt Live's "New snow 24 h" for the Gemsstock sector. The resort repeats
+# its last report until it writes a new one, sometimes for days (2 cm from 18 to 20
+# December 2026), so "new snow above 0 right now" would move the date every day.
+# Only a change of the report to a new amount above 0 counts. The cost: two days
+# in a row with exactly the same amount count once.
+#
+# Coming back from unavailable (a restart, the site refusing a read) is not a new
+# report: the trigger ignores those transitions, or every outage would stamp today.
+# A trigger template sensor keeps its state and attributes across restarts.
+
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.gemsstock_new_snow_24_h
+        not_from: [unavailable, unknown]
+        not_to: [unavailable, unknown]
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state.state | float(0) > 0
+             and trigger.to_state.state != trigger.from_state.state }}
+    sensor:
+      - name: Gemsstock last snowfall
+        unique_id: gemsstock_last_snowfall
+        device_class: date
+        icon: mdi:calendar-clock
+        state: "{{ now().date().isoformat() }}"
+        attributes:
+          new_snow: "{{ trigger.to_state.state | float(0) | round(0) | int }} cm"
