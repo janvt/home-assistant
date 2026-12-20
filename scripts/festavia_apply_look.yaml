@@ -1,0 +1,131 @@
+# Paste into scripts.yaml (or the script editor's YAML mode); lives in the HA UI.
+# See festavia/README.md.
+#
+# Every option of input_select.festavia_look but Auto must be a key of
+# `palettes` or `effects`, or picking it fails at runtime (tests/test_festavia.py).
+# Palettes are 5 colours, one per segment; effects are the Festavia's own
+# (its effect_list) with at most one colour.
+festavia_apply_look:
+  alias: 'Festavia: apply look'
+  description: >-
+    Puts the look chosen in input_select.festavia_look on the Festavia at input_number.festavia_brightness.
+    Palettes set the 5 gradient segments (the chase can move them); effects are Hue's built-ins
+    with one base color. 'Auto' picks Ice when Altdorf reports snow, Classic otherwise.
+  icon: mdi:pine-tree
+  mode: restart
+  variables:
+    chosen: "{{ states('input_select.festavia_look') }}"
+    look: >-
+      {% if chosen.startswith('Auto') %}{{ 'Ice' if states('weather.altdorf_ur') in ['snowy',
+      'snowy-rainy'] else 'Classic' }}{% else %}{{ chosen }}{% endif %}
+    pct: "{{ states('input_number.festavia_brightness') | int(80) }}"
+    palettes:
+      Classic:
+        - [255, 0, 0]
+        - [255, 150, 20]
+        - [0, 255, 40]
+        - [255, 150, 20]
+        - [255, 0, 0]
+      Candy cane:
+        - [255, 0, 0]
+        - [255, 230, 200]
+        - [255, 0, 0]
+        - [255, 230, 200]
+        - [255, 0, 0]
+      Red & gold:
+        - [255, 0, 0]
+        - [255, 150, 20]
+        - [255, 0, 0]
+        - [255, 150, 20]
+        - [255, 0, 0]
+      Christmas tree:
+        - [0, 150, 30]
+        - [0, 150, 30]
+        - [255, 160, 30]
+        - [0, 150, 30]
+        - [0, 150, 30]
+      Aurora:
+        - [0, 255, 140]
+        - [0, 180, 255]
+        - [120, 40, 255]
+        - [0, 180, 255]
+        - [0, 255, 140]
+      Deep aurora:
+        - [0, 255, 170]
+        - [0, 200, 200]
+        - [90, 60, 255]
+        - [200, 40, 220]
+        - [255, 40, 160]
+      Alpenglow:
+        - [255, 60, 0]
+        - [255, 130, 30]
+        - [255, 50, 100]
+        - [170, 40, 210]
+        - [70, 30, 200]
+      Nebula:
+        - [40, 0, 200]
+        - [130, 0, 255]
+        - [230, 0, 200]
+        - [130, 0, 255]
+        - [40, 0, 200]
+      Rainbow:
+        - [255, 0, 0]
+        - [255, 140, 0]
+        - [0, 220, 40]
+        - [0, 90, 255]
+        - [150, 0, 255]
+      Pink:
+        - [255, 0, 110]
+        - [255, 40, 160]
+        - [255, 110, 200]
+        - [255, 40, 160]
+        - [255, 0, 110]
+    effects:
+      Ice:
+        effect: glisten
+        rgb_color: [80, 150, 255]
+      Gold glisten:
+        effect: glisten
+        rgb_color: [255, 170, 40]
+      Warm sparkle:
+        effect: sparkle
+        color_temp_kelvin: 2200
+      Prism:
+        effect: prism
+      Opal:
+        effect: opal
+      Fire:
+        effect: fire
+      Candle:
+        effect: candle
+      Snowfall:
+        effect: sparkle
+        rgb_color: [140, 200, 255]
+      Pink glisten:
+        effect: glisten
+        rgb_color: [255, 40, 160]
+  sequence:
+    - if:
+        - condition: template
+          value_template: '{{ look in palettes }}'
+      then:
+        - action: scene.apply
+          data:
+            entities: >-
+              {% set ns = namespace(out={}) %}{% for c in palettes[look] %}{% set ns.out =
+              dict(ns.out, **{('light.festavia_segment_' ~ loop.index): {'state': 'on', 'rgb_color':
+              c}}) %}{% endfor %}{{ ns.out }}
+        - action: light.turn_on
+          target:
+            entity_id: light.festavia
+          data:
+            brightness_pct: '{{ pct }}'
+      else:
+        - action: light.turn_on
+          target:
+            entity_id: light.festavia
+          data: '{{ dict(effects[look], brightness_pct=pct) }}'
+    - alias: >-
+        Let the bridge confirm the new look before the chase moves again
+      delay:
+        seconds: 2

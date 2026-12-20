@@ -1,0 +1,43 @@
+# Paste into scripts.yaml (or the script editor's YAML mode); lives in the HA UI.
+# See festavia/README.md. Started at sunset by automations/balcony_christmas_lights.yaml
+# and by the Rotate looks button on the Outside page.
+#
+# The skip is a loop, not a single extra step: Candle is the last option and
+# Auto the first, so one step past Candle lands on Auto.
+festavia_rotate_looks:
+  alias: 'Festavia: rotate looks'
+  description: >-
+    Steps input_select.festavia_look to the next look (skipping Auto and Candle) every input_number.festavia_rotate_interval
+    minutes while the Festavia is on; festavia_controls applies each one. Stops when the Festavia
+    goes off, or with script.turn_off.
+  icon: mdi:palette-swatch-variant
+  mode: restart
+  sequence:
+    - repeat:
+        while:
+          - condition: state
+            entity_id: light.festavia
+            state: 'on'
+        sequence:
+          - action: input_select.select_next
+            target:
+              entity_id: input_select.festavia_look
+            data:
+              cycle: true
+          - alias: Skip Auto and Candle
+            repeat:
+              while:
+                - condition: state
+                  entity_id: input_select.festavia_look
+                  state:
+                    - Auto (snow → Ice)
+                    - Candle
+              sequence:
+                - action: input_select.select_next
+                  target:
+                    entity_id: input_select.festavia_look
+                  data:
+                    cycle: true
+          - delay:
+              minutes: >-
+                {{ states('input_number.festavia_rotate_interval') | int(5) }}

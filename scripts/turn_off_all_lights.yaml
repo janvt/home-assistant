@@ -1,0 +1,38 @@
+# Paste into scripts.yaml (or the script editor's YAML mode); lives in the HA UI.
+# Run when the house goes away (House mode: follow presence) and from the dashboards.
+#
+# The Festavia stays on: it has its own season switch
+# (automations/balcony_christmas_lights.yaml). Excluding light.festavia alone is
+# not enough. Its five segment entities are in the Outside area too, and switching
+# all five off turns the whole string off (tested 2026-12-19).
+# tests/test_festavia.py keeps every segment the palettes use on this list.
+turn_off_all_lights:
+  alias: Turn off all lights
+  description: ''
+  icon: mdi:lightbulb-group-off
+  sequence:
+    - action: light.turn_off
+      metadata: {}
+      data: {}
+      target:
+        area_id:
+          - living_room
+          - kitchen
+          - bedroom
+          - bedroom_2
+          - hallway
+          - outside
+        exclude:
+          entity_id:
+            - light.festavia
+            - light.festavia_segment_1
+            - light.festavia_segment_2
+            - light.festavia_segment_3
+            - light.festavia_segment_4
+            - light.festavia_segment_5
+    - action: input_select.select_option
+      metadata: {}
+      target:
+        entity_id: input_select.active_scene
+      data:
+        option: none

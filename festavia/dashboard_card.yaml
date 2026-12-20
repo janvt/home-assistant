@@ -1,0 +1,56 @@
+# The Festavia card on the Mobile dashboard's Outside view (dashboard-mobile,
+# path outside), a copy. Edited in the UI; paste it into a manual card to restore.
+# Needs Mushroom (HACS).
+type: vertical-stack
+cards:
+  - type: custom:mushroom-title-card
+    title: Festavia
+    subtitle: Balcony Christmas lights
+  - type: custom:mushroom-light-card
+    entity: light.festavia
+    name: Festavia
+    icon: mdi:string-lights
+    use_light_color: true
+    layout: horizontal
+  - type: custom:mushroom-select-card
+    entity: input_select.festavia_look
+    name: Look
+    icon: mdi:palette
+  - type: custom:mushroom-entity-card
+    entity: script.festavia_rotate_looks
+    name: Rotate looks
+    secondary_info: state
+    icon_color: purple
+    tap_action:
+      action: toggle
+    hold_action:
+      action: more-info
+  - type: custom:mushroom-number-card
+    entity: input_number.festavia_rotate_interval
+    name: Rotate every
+    display_mode: slider
+    icon_color: purple
+  - type: custom:mushroom-number-card
+    entity: input_number.festavia_brightness
+    name: Brightness
+    display_mode: slider
+    icon_color: amber
+  - type: horizontal-stack
+    cards:
+      - type: custom:mushroom-entity-card
+        entity: input_boolean.festavia_chase
+        name: Chase
+        tap_action:
+          action: toggle
+        icon_color: green
+      - type: custom:mushroom-entity-card
+        entity: input_boolean.balcony_christmas
+        name: Season
+        tap_action:
+          action: toggle
+        icon_color: red
+  - type: custom:mushroom-number-card
+    entity: input_number.festavia_chase_interval
+    name: Chase step
+    display_mode: slider
+    icon_color: green

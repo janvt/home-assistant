@@ -1,0 +1,54 @@
+# Moves the Festavia's palette one segment along the string. Lives in the HA UI
+# (automations.yaml); this is a copy. See festavia/README.md.
+#
+# It runs every second and steps once the chase interval has passed, so the
+# interval can be a slider instead of a fixed time_pattern. The apply_look
+# condition matters: the bridge confirms an effect about a second after it was
+# set, and a chase step in that gap repaints the segments and wipes the effect.
+# apply_look ends with a 2 s delay to cover that gap.
+alias: 'Festavia: chase'
+description: >-
+  While input_boolean.festavia_chase is on and the Festavia shows a segment palette (no effect
+  running), shifts each segment's color one place along the string every input_number.festavia_chase_interval
+  seconds. Checks every second and steps once the interval has passed since its last step
+  (this.attributes.last_triggered holds the previous run). Reads xy_color, which round-trips
+  through the bridge unchanged, so the palette doesn't drift.
+id: '1797012309080'
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time_pattern
+    seconds: /1
+conditions:
+  - condition: state
+    entity_id: input_boolean.festavia_chase
+    state: 'on'
+  - condition: state
+    entity_id: light.festavia
+    state: 'on'
+  - alias: >-
+      Not while a new look is being applied (the bridge confirms an effect about a second
+      late)
+    condition: state
+    entity_id: script.festavia_apply_look
+    state: 'off'
+  - condition: state
+    entity_id: light.festavia
+    attribute: effect
+    state: 'off'
+  - condition: state
+    entity_id: light.festavia
+    attribute: color_mode
+    state: xy
+  - condition: template
+    value_template: >-
+      {% set last = this.attributes.last_triggered %}{{ last is none or (now() - last).total_seconds()
+      >= states('input_number.festavia_chase_interval') | float(2) - 0.5 }}
+actions:
+  - action: scene.apply
+    data:
+      entities: >-
+        {% set ns = namespace(out={}) %}{% for i in range(1, 6) %}{% set src = 'light.festavia_segment_'
+        ~ ((i % 5) + 1) %}{% set ns.out = dict(ns.out, **{('light.festavia_segment_' ~ i):
+        {'state': 'on', 'xy_color': state_attr(src, 'xy_color') | list}}) %}{% endfor %}{{
+        ns.out }}
