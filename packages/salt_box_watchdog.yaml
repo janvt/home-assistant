@@ -1,0 +1,24 @@
+# Salt Box watchdog: how often the internet dropped in the last 20 minutes.
+# Lives in /config/packages/salt_box_watchdog.yaml. Used by
+# automations/salt_box_power_cycle.yaml, which power-cycles the Salt Fiber Box
+# through the smart plug it hangs on when the line is stuck.
+#
+# An ordinary drop (1-3 a day since mid-November 2026) takes the internet down
+# once, for 75-115 s, and heals itself. A stuck box flaps instead: the internet
+# comes back for a minute and goes again (3 Dec: 6 drops in 47 min, 6 Dec: 8
+# in 42 min, 9 Dec: 23 in 2.5 h, 13 Dec: 7 in 24 min). No single outage there
+# lasts long enough for a `for:` to catch it, so the automation counts drops.
+#
+# history_stats `count` counts the periods the ping spent `off` inside the
+# window, so a drop still going on counts too. After a restart it recounts
+# from the recorder, so it never starts from nothing.
+
+sensor:
+  - platform: history_stats
+    name: Internet drops 20 min
+    unique_id: internet_drops_20_min
+    entity_id: binary_sensor.internet_ping
+    state: "off"
+    type: count
+    start: "{{ now() - timedelta(minutes=20) }}"
+    end: "{{ now() }}"

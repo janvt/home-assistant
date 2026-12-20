@@ -1,0 +1,26 @@
+alias: "Salt Box plug: never leave it off"
+description: >-
+  The net under automations/salt_box_power_cycle.yaml: if the Salt Box's smart plug
+  is off for a minute (HA restarted mid-cycle, a press of the plug's button, a turn_on
+  that got lost), turn it back on. With the box off there's no internet at all.
+  To keep the box off on purpose, disable this automation first.
+id: "1797760800002"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: switch.athom_smart_plug_v2_d94251_switch
+    to: "off"
+    for:
+      minutes: 1
+  # A restart in the middle of a cycle cancels it between off and on; the state
+  # trigger above can't see an off that started before HA did.
+  - trigger: homeassistant
+    event: start
+conditions:
+  - condition: state
+    entity_id: switch.athom_smart_plug_v2_d94251_switch
+    state: "off"
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.athom_smart_plug_v2_d94251_switch

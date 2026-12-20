@@ -1,0 +1,125 @@
+alias: "Salt Box stuck: power-cycle it"
+description: >-
+  Turns the Salt Fiber Box off and on again through its smart plug when the line
+  is stuck, not on the ordinary drops that heal themselves in under 2 minutes.
+  Up to 3 tries, 30 minutes apart, then it gives up and says so.
+  See packages/salt_box_watchdog.yaml.
+id: "1797760800001"
+# single: a second trigger while a cycle and its 30-minute wait are running is a
+# symptom of the same problem, not a new one.
+mode: single
+max_exceeded: silent
+triggers:
+  # Down and staying down. Ordinary drops since November lasted 73-115 s, the
+  # longest that healed by itself 194 s (7 and 10 Dec); 4 minutes is past all of them.
+  # `from: "on"` keeps an HA restart (unknown -> off) from counting as a drop.
+  - trigger: state
+    entity_id: binary_sensor.internet_ping
+    from: "on"
+    to: "off"
+    for:
+      minutes: 4
+    id: down
+  # Flapping: the stuck spells of 3, 6, 9 and 13 Dec came and went every minute or
+  # two, so no single outage lasted 4 minutes. 3 drops in 20 minutes never happened
+  # outside those spells (two drops a few minutes apart did, on 28 Nov).
+  - trigger: numeric_state
+    entity_id: sensor.internet_drops_20_min
+    above: 2
+    id: flapping
+  # Pings pass but real traffic doesn't: 26 Nov, 03:37-12:41, fixed only by
+  # restarting the box. web_check fetches google.com every 10 minutes, so 25 minutes
+  # is three failed fetches in a row; one failed fetch alone happens (24 Nov).
+  - trigger: state
+    entity_id: sensor.web_check
+    to: unavailable
+    for:
+      minutes: 25
+    id: no_web
+conditions:
+  # The plug must answer, or turning it off could leave the box off.
+  - condition: state
+    entity_id: switch.athom_smart_plug_v2_d94251_switch
+    state: "on"
+actions:
+  - variables:
+      reason: >-
+        {{ {'down': 'the internet has been down for 4 minutes',
+            'flapping': 'the internet dropped 3 times in 20 minutes',
+            'no_web': 'web pages have not loaded for 25 minutes'}[trigger.id] }}
+  - repeat:
+      sequence:
+        - action: notify.mobile_app_schmatzphone
+          data:
+            title: Salt Box
+            message: >-
+              Power-cycling the Salt Box ({{ repeat.index }} of 3): {{ reason }}.
+        - action: switch.turn_off
+          target:
+            entity_id: switch.athom_smart_plug_v2_d94251_switch
+        # Long enough for the box to lose power completely.
+        - delay:
+            seconds: 20
+        # Turning it back on is the step that must not fail: a box left off is a
+        # full outage. Try three times; automations/salt_box_plug_back_on.yaml is
+        # the net under this.
+        - repeat:
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.athom_smart_plug_v2_d94251_switch
+              - wait_for_trigger:
+                  - trigger: state
+                    entity_id: switch.athom_smart_plug_v2_d94251_switch
+                    to: "on"
+                timeout:
+                  seconds: 15
+                continue_on_timeout: true
+            until:
+              - condition: or
+                conditions:
+                  - condition: state
+                    entity_id: switch.athom_smart_plug_v2_d94251_switch
+                    state: "on"
+                  - condition: template
+                    value_template: "{{ repeat.index >= 3 }}"
+        # The box needs about 2.5 minutes to bring the fibre back; give it time to
+        # settle (and the 20-minute drop count time to forget this cycle) before
+        # judging it.
+        - delay:
+            minutes: 30
+      until:
+        - condition: or
+          conditions:
+            - condition: and
+              conditions:
+                - condition: state
+                  entity_id: binary_sensor.internet_ping
+                  state: "on"
+                - condition: state
+                  entity_id: sensor.web_check
+                  state: ok
+                - condition: numeric_state
+                  entity_id: sensor.internet_drops_20_min
+                  below: 3
+            - condition: template
+              value_template: "{{ repeat.index >= 3 }}"
+  - if:
+      - condition: state
+        entity_id: binary_sensor.internet_ping
+        state: "on"
+      - condition: state
+        entity_id: sensor.web_check
+        state: ok
+    then:
+      - action: notify.mobile_app_schmatzphone
+        data:
+          title: Salt Box
+          message: The internet is back after the power cycle.
+    else:
+      - action: notify.mobile_app_schmatzphone
+        data:
+          title: Salt Box
+          message: >-
+            Still broken after 3 power cycles of the Salt Box. Giving up; it's
+            probably Salt's side.
