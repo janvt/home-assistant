@@ -21,7 +21,8 @@ IG Alpenpässe.
 The Andermatt view comes from the Andermatt Live integration (andermatt-live/
 in this repository), which reads the resort's beta Live Dashboard. Its lifts
 and slopes are listed by markdown tables built from each sector's device, so
-one the site adds shows up without a change here.
+one the site adds shows up without a change here. The resort as a whole comes
+from the LiftRadar integration (github.com/janvt/homeassistant-liftradar).
 
 The Trails view comes from the Swiss Trail Closures integration
 (github.com/janvt/homeassistant-swiss-trail-closures): FEDRO's closures and
@@ -593,6 +594,14 @@ def sector_sensor(k: str, kind: str) -> str:
 SKI_ENTITIES = [e for k, (_, parks) in SECTORS.items()
                 for e in (sector_open(k), *(sector_sensor(k, s) for s in SECTOR_SENSORS),
                           *(f"sensor.{k}_{p}" for p in parks))]
+# The resort as a whole, from LiftRadar: about three reads a day, so behind the
+# sectors, but with the valley's snow and the avalanche danger too.
+RESORT = "andermatt_sedrun_disentis"
+RESORT_OPEN = f"binary_sensor.{RESORT}_open"
+RESORT_SENSORS = ("status", "open_lifts", "open_slopes", "open_slope_length", "snow_on_the_mountain",
+                  "snow_in_the_valley", "fresh_snow", "avalanche_danger", "last_snowfall", "snow_condition",
+                  "resort_s_report", "last_checked")
+RESORT_ENTITIES = [RESORT_OPEN, *(f"sensor.{RESORT}_{s}" for s in RESORT_SENSORS)]
 DIFFICULTY = {"blue": "🔵", "red": "🔴", "black": "⚫", "freeride": "🟡"}
 
 
@@ -674,6 +683,35 @@ def ski_overview_section() -> dict[str, Any]:
         {"type": "markdown", "grid_options": {"columns": "full"}, "content":
             "<small>Data: the resort's A+S+D Live Dashboard, through Andermatt Live, every 10 minutes. "
             "🟢 open · 🟠 in preparation · ⚪ closed · ❔ unknown. Slopes: 🔵 blue · 🔴 red · ⚫ black · 🟡 freeride.</small>"},
+    ]}
+
+
+def resort_section() -> dict[str, Any]:
+    """The resort as a whole, from LiftRadar. The last snowfall and the snow's
+    condition hide while the resort doesn't publish them, as in December 2026."""
+    s = lambda kind: f"sensor.{RESORT}_{kind}"  # noqa: E731
+
+    def if_known(kind: str, name: str) -> dict[str, Any]:
+        return tile(s(kind), name, 6, visibility=[
+            {"condition": "state", "entity": s(kind), "state_not": ["unknown", "unavailable"]}])
+    return {"type": "grid", "cards": [
+        {"type": "heading", "heading": "Whole resort", "heading_style": "title", "icon": "mdi:ski",
+         "badges": [{"type": "entity", "entity": RESORT_OPEN, "show_state": True, "show_icon": True}]},
+        tile(s("open_lifts"), "Lifts open", 4, state_content=["state", "total"]),
+        tile(s("open_slopes"), "Slopes open", 4, state_content=["state", "total"]),
+        tile(s("open_slope_length"), "Open", 4),
+        tile(s("snow_on_the_mountain"), "Snow, mountain", 4),
+        tile(s("snow_in_the_valley"), "Snow, valley", 4),
+        tile(s("fresh_snow"), "Fresh snow", 4),
+        tile(s("status"), "Status"),
+        tile(s("avalanche_danger"), "Avalanche danger", state_content=["state", "danger"]),
+        if_known("last_snowfall", "Last snowfall"),
+        if_known("snow_condition", "Snow condition"),
+        tile(s("resort_s_report"), "Resort's report"),
+        tile(s("last_checked"), "Read by LiftRadar"),
+        {"type": "markdown", "grid_options": {"columns": "full"}, "content":
+            f"<small>{{{{ state_attr('{RESORT_OPEN}', 'attribution') or 'Data: LiftRadar (liftradar.eu), CC BY 4.0' }}}}. "
+            "Read about three times a day, the last at 13:40.</small>"},
     ]}
 
 
@@ -830,7 +868,7 @@ def build() -> dict[str, Any]:
          "sections": [flights_now_section(), flight_card_section(), tracked_section(), most_tracked_section(),
                       airport_section(), flights_history_section()]},
         {"title": "Andermatt", "path": "andermatt", "icon": "mdi:gondola", "type": "sections", "max_columns": 3,
-         "sections": [ski_overview_section(), *(sector_section(k) for k in SECTORS), ski_history_section()]},
+         "sections": [ski_overview_section(), resort_section(), *(sector_section(k) for k in SECTORS), ski_history_section()]},
         {"title": "Trails", "path": TRAILS_PATH, "icon": "mdi:hiking", "type": "sections", "max_columns": 3,
          "sections": [trails_now_section(), trails_map_section(), trails_list_section()]},
     ]}

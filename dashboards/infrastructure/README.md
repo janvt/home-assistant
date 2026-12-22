@@ -76,7 +76,11 @@ HACS). Its area is the circle round home set in the integration's options.
 The **Andermatt** view (`/dashboard-infrastructure/andermatt`) has the lifts,
 slopes, snow and car parks of Andermatt+Sedrun+Disentis, from the Andermatt
 Live integration (`andermatt-live/` in this repository, copied over SSH), which
-reads the resort's beta Live Dashboard every 10 minutes.
+reads the resort's beta Live Dashboard every 10 minutes. Its **Whole resort**
+section comes from the LiftRadar integration
+([janvt/homeassistant-liftradar](https://github.com/janvt/homeassistant-liftradar),
+HACS) instead: lifts, slopes and km open, snow on the mountain and in the
+valley, and the avalanche danger, read about three times a day.
 
 The **Trails** view (`/dashboard-infrastructure/trails`) has the hiking
 trails closed near home, from the Swiss Trail Closures integration
@@ -128,7 +132,7 @@ sync refuses to save a dashboard naming an entity HA doesn't have.
 
 | File | What |
 |------|------|
-| [`build.py`](build.py) | Builds the whole dashboard config. Pure functions. `ENTITIES` is every entity the Gotthard integration makes, `PASS_ENTITIES` every one of the passes, `FLIGHT_ENTITIES` every one of FlightRadar24's, `SKI_ENTITIES` every Andermatt Live sector's own (its lifts and slopes are in the tables). |
+| [`build.py`](build.py) | Builds the whole dashboard config. Pure functions. `ENTITIES` is every entity the Gotthard integration makes, `PASS_ENTITIES` every one of the passes, `FLIGHT_ENTITIES` every one of FlightRadar24's, `SKI_ENTITIES` every Andermatt Live sector's own (its lifts and slopes are in the tables), `RESORT_ENTITIES` every one of LiftRadar's. |
 | [`sync.py`](sync.py) | Creates the dashboard if needed (in the sidebar) and pushes it. Refuses to drop a view HA has that `build.py` doesn't make (`--drop-views` overrides). |
 
 ```bash
