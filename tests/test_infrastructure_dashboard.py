@@ -59,9 +59,16 @@ def test_every_andermatt_entity_is_shown() -> None:
     assert set(build.SKI_ENTITIES) <= USED, sorted(set(build.SKI_ENTITIES) - USED)
 
 
+def test_every_liftradar_entity_is_shown() -> None:
+    """The same for LiftRadar's whole resort: 13 entities."""
+    assert len(set(build.RESORT_ENTITIES)) == 13
+    assert set(build.RESORT_ENTITIES) <= USED, sorted(set(build.RESORT_ENTITIES) - USED)
+
+
 def test_only_the_gotthard_pass_flight_andermatt_and_trail_entities() -> None:
     known = (set(build.ENTITIES) | set(build.PASS_ENTITIES) | {build.PASSES_LAST_UPDATE}
-             | set(build.FLIGHT_ENTITIES) | set(build.SKI_ENTITIES) | set(build.TRAIL_ENTITIES))
+             | set(build.FLIGHT_ENTITIES) | set(build.SKI_ENTITIES) | set(build.RESORT_ENTITIES)
+             | set(build.TRAIL_ENTITIES))
     assert USED <= known, sorted(USED - known)
 
 

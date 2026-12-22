@@ -125,6 +125,8 @@ tasks:
     cmds:
       - uv venv --quiet --python 3.14 .venv-alert-pills
       - uv pip install --quiet --no-config --default-index https://pypi.org/simple --python .venv-alert-pills/bin/python pytest-homeassistant-custom-component
+      # Again with the versions Home Assistant ships with: the harness breaks on newer ones.
+      - uv pip install --quiet --no-config --default-index https://pypi.org/simple --python .venv-alert-pills/bin/python pytest-homeassistant-custom-component -c .venv-alert-pills/lib/python3.14/site-packages/homeassistant/package_constraints.txt
 
   test:alert-pills:
     desc: Run the alert_pills integration inside Home Assistant's test harness
@@ -143,6 +145,8 @@ tasks:
     cmds:
       - uv venv --quiet --python 3.14 .venv-andermatt-live
       - uv pip install --quiet --no-config --default-index https://pypi.org/simple --python .venv-andermatt-live/bin/python -r andermatt-live/requirements_test.txt
+      # Again with the versions Home Assistant ships with: the harness breaks on newer ones.
+      - uv pip install --quiet --no-config --default-index https://pypi.org/simple --python .venv-andermatt-live/bin/python -r andermatt-live/requirements_test.txt -c .venv-andermatt-live/lib/python3.14/site-packages/homeassistant/package_constraints.txt
 
   test:andermatt-live:
     desc: Run the Andermatt Live integration's tests (saved pages, no network)

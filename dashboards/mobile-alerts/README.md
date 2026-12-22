@@ -76,6 +76,9 @@ dashboard's Earthquakes page.
   reads the Swiss Trail Closures integration: on while a hiking trail within
   its radius of home is closed, those muted on the Infrastructure dashboard's
   Trails view left out. The row shows how many; the card opens that view.
+- **Gemsstock open** reads Andermatt Live, every 10 minutes: on while a lift
+  runs. **Andermatt open**, next to it, reads LiftRadar for the whole resort,
+  about three times a day: on for the season's open days, overnight too.
 - **Bedroom conduit can condense** reads the UI Threshold helper on the conduit
   margin (outside air minus the bedroom's dew point, on below 0 °C). It's a
   worst case, on for most of a cold week: a data point, dismiss it when it's
@@ -137,7 +140,7 @@ editor.
 
 The pills read entities from all over the house: MeteoSwiss (the forked
 integration, including its forecast summary, warning and radar rain and hail sensors), SLF bulletins and IMIS
-stations, Andermatt Live, Aqara/Zigbee door and temperature sensors, the Nuki lock,
+stations, Andermatt Live, LiftRadar, Aqara/Zigbee door and temperature sensors, the Nuki lock,
 Athom plugs, the ultimatesensor, Blitzortung, FOEN river data, MeteoSwiss pollen, Proxmox (node, guests, storages), FlightRadar24, SED earthquakes, Swiss public
 transport, Workday (Uri and Zürich), calendars (birthdays, Swiss holidays,
 copebit, copebit vacations, iCloud Home, ZAKU waste collection: cardboard only), Meross

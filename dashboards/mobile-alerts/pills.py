@@ -296,7 +296,11 @@ RIVERS_LINK=WEATHER_LINK.format("overview")       # the rivers section
 WINDGALLEN_LINK=WEATHER_LINK.format("mtn-gross-windgallen")
 OBERALPPASS_LINK=WEATHER_LINK.format("mtn-oberalppass")
 FLIGHTS_LINK="/dashboard-infrastructure/flights"
-SKI_LINK="/dashboard-infrastructure/andermatt"     # Andermatt Live: lifts, slopes, snow
+SKI_LINK="/dashboard-infrastructure/andermatt"     # Andermatt Live and LiftRadar: lifts, slopes, snow
+# LiftRadar's entities of Andermatt+Sedrun+Disentis. Keep in step with RESORT
+# in dashboards/infrastructure/build.py.
+RESORT="sensor.andermatt_sedrun_disentis_"
+RESORT_OPEN="binary_sensor.andermatt_sedrun_disentis_open"
 TRAILS_LINK="/dashboard-infrastructure/trails"     # Swiss Trail Closures: map, list, mute
 MOBILE_LINK="/dashboard-mobile/{}"
 FELT=("{% set ns = namespace(q=[]) %}{% for g in states.geo_location | selectattr('attributes.source','eq','sed_earthquakes') %}"
@@ -694,6 +698,13 @@ dict(key="gemsstock_open",link=SKI_LINK,tmpl="{{ is_state('binary_sensor.gemssto
    rule="On while at least one Gemsstock lift runs, according to the resort's Live Dashboard.",
    data=[("binary_sensor.gemsstock_open","Gemsstock"),("sensor.gemsstock_lifts_open","Lifts open"),("sensor.gemsstock_slopes_open_length","Slopes open"),
          ("sensor.andermatt_oberalppass_lifts_open","Andermatt-Oberalppass lifts open")],hist=[]),
+# The whole resort, from the LiftRadar integration (homeassistant-liftradar).
+dict(key="andermatt_open",link=SKI_LINK,tmpl="{{ is_state('"+RESORT_OPEN+"','on') }}",group="Mountains",name="Andermatt open",icon="mdi:ski",color="green",
+   secondary="{{ states('"+RESORT+"open_lifts') }} of {{ state_attr('"+RESORT+"open_lifts','total') }} lifts, {{ states('"+RESORT+"open_slope_length')|float(0)|round(1) }} km of slopes"
+             "{% if states('"+RESORT+"snow_on_the_mountain')|is_number %} · {{ states('"+RESORT+"snow_on_the_mountain')|float|round|int }} cm of snow on the mountain{% endif %}",
+   rule="On while Andermatt+Sedrun+Disentis is open, according to LiftRadar. It reads the resort about three times a day, the last at 13:40, so this stays on overnight in the season.",
+   data=[(RESORT_OPEN,"Andermatt+Sedrun+Disentis"),(RESORT+"open_lifts","Lifts open"),(RESORT+"open_slope_length","Slopes open"),
+         (RESORT+"snow_on_the_mountain","Snow on the mountain"),(RESORT+"snow_in_the_valley","Snow in the valley"),(RESORT+"last_checked","Last read")],hist=[]),
  dict(key="snow_down_to_the_pass",link=OBERALPPASS_LINK,tmpl="{% set f = states('sensor.oberalppass_freezing_level')|float(9999) %}{{ f < 2000 }}",group="Mountains",name="Snow to the pass",icon="mdi:snowflake-melt",color="light-blue",
    secondary="Freezing level {{ "+f('sensor.oberalppass_freezing_level')+"|round(0) }} m (Oberalppass 2044 m)",
    rule="On when the forecast freezing level at Oberalppass drops below 2000 m.",

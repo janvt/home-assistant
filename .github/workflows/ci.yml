@@ -160,6 +160,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pytest-homeassistant-custom-component
+          # Again with the versions Home Assistant ships with: the harness breaks
+          # on newer ones (habluetooth 10), which its packages alone allow.
+          pip install pytest-homeassistant-custom-component -c "$(python -c 'import importlib.util as u; print(u.find_spec("homeassistant").submodule_search_locations[0])')/package_constraints.txt"
 
       - name: Run the integration in Home Assistant
         run: python -m pytest -q -o asyncio_mode=auto tests_alert_pills
@@ -179,6 +182,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements_test.txt
+          # Again with the versions Home Assistant ships with: the harness breaks
+          # on newer ones (habluetooth 10), which its packages alone allow.
+          pip install -r requirements_test.txt -c "$(python -c 'import importlib.util as u; print(u.find_spec("homeassistant").submodule_search_locations[0])')/package_constraints.txt"
       - name: Lint
         run: ruff check . && ruff format --check .
       - name: Run the integration in Home Assistant, against saved pages
@@ -199,6 +205,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements_test.txt
+          # Again with the versions Home Assistant ships with: the harness breaks
+          # on newer ones (habluetooth 10), which its packages alone allow.
+          pip install -r requirements_test.txt -c "$(python -c 'import importlib.util as u; print(u.find_spec("homeassistant").submodule_search_locations[0])')/package_constraints.txt"
       - name: Lint
         run: ruff check . && ruff format --check .
       - name: Run the integration in Home Assistant, against a fake box
