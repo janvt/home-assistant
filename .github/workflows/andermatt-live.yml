@@ -33,7 +33,9 @@ jobs:
       ${{ github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name != github.repository
       && 'ubuntu-24.04' || fromJSON('["self-hosted", "home"]') }}
-    timeout-minutes: 10
+    # The site can take a minute per page, and there are 15.  A run stopped here
+    # is cancelled, not failed: it would not report to the issue.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: andermatt-live

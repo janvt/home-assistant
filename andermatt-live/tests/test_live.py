@@ -1,5 +1,7 @@
 """Reading the Live Dashboard's pages, saved on 22 November 2026."""
 
+from unittest.mock import Mock
+
 import aiohttp
 import pytest
 
@@ -172,6 +174,18 @@ async def test_a_hiccup_is_tried_again(client, aioclient_mock):
     )
 
     assert await client._get("start", "gemsstock") == "<html></html>"
+
+
+async def test_a_slow_page_is_waited_for(client, aioclient_mock):
+    """On busy mornings the site took up to 55 s to answer: given up on after
+    30 s, one such page made every sector unavailable (25 December 2026)."""
+    url = PAGE_URL.format(page="start", sector="gemsstock")
+    aioclient_mock.get(url, text="<html></html>")
+    client._session = Mock(wraps=client._session)
+
+    await client._get("start", "gemsstock")
+
+    assert client._session.get.call_args.kwargs["timeout"].total >= 75
 
 
 async def test_a_refusal_is_not_tried_again(client, aioclient_mock):

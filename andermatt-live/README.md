@@ -32,7 +32,9 @@ site stops listing becomes unavailable; one it adds appears after a reload.
 When the site can't be read, everything is unavailable rather than closed, and
 the log says why: a lifts page without any lifts, or the site refusing the
 request (HTTP 403 or 429, or its bot check's "Please wait while your request is
-being verified" page, which comes with HTTP 200).
+being verified" page, which comes with HTTP 200). On busy mornings the site can
+take up to a minute per page; each is waited for up to 90 seconds, so an update
+of all five sectors can then take several minutes.
 
 ## Setup
 
