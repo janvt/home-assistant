@@ -31,7 +31,9 @@ _LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://live.andermatt-sedrun-disentis.ch"
 PAGE_URL = BASE_URL + "/{page}/{sector}"
-REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+# On a busy morning the site takes up to a minute to answer, then serves the page
+# as usual (55 s on 25 December 2026).  Not reaching it at all shows sooner.
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=90, sock_connect=30)
 # One more try after this long when the site does not answer, rather than the
 # sector being unavailable until the next update.
 RETRY_DELAY = 10
