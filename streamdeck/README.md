@@ -139,8 +139,11 @@ into `~/Library/LaunchAgents/` and bootstraps it. Design notes:
 - After changing images, `task xl:regen` now **restarts the service automatically**
   if it's loaded (falling back to the manual hint if you're using `xl:run`).
 
-Logs go to `~/Library/Logs/streamdeck-xl.log`. It's not rotated — if it grows,
-trim it or add a `newsyslog.d` entry.
+Logs go to `~/Library/Logs/streamdeck-xl.log`. [`ext/logcap.py`](ext/logcap.py)
+keeps it small: it drops the app's "Updating key" message (one per redraw, most
+of the log), and at startup and hourly cuts a log over 20 MB down to its newest
+5 MB. Don't rotate it with `newsyslog`: that renames the file, and the app keeps
+writing to the renamed one.
 
 #### Reconnect resilience
 

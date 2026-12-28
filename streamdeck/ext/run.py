@@ -18,10 +18,11 @@ import sys
 
 import home_assistant_streamdeck_yaml as app
 
-from . import wrap
+from . import logcap, wrap
 
 
 def main() -> None:
+    logcap.install(app.console)  # first, so the startup trim comes before any output
     wrap.install()
     app.main()
     app.console.log("[red]ext: the app stopped on its own; exiting 1 so launchd restarts it[/]")
