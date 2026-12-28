@@ -22,7 +22,7 @@ edges:
 
 Rows 1-3 are five wide, so the left block squares off: scenes, then lights,
 then the mode toggles (Cleaning is a house mode, Guest a helper, Fan the
-bathroom fan hold timer; Sleep and Autopilot are on the Settings page — see
+bathroom fan hold timer; Sleep is on the Settings page — see
 below). Column 6 is the vertical strip of always-reachable actions.
 Columns 7-9 (rows 1-3) are Mac app launchers — `mac.open_app`, see ../../ext/
 — with 1Password in the corner since it's used constantly. Row 4 col 4 groups
@@ -39,7 +39,7 @@ than another feature button. Everything else is `special_type: empty`.
 Settings is a second page, not a second grid to fill — deliberately sparse:
 
       col: 1        2         3   ...   9
-  row 1     Sleep    Autopilot ·   ...   ·
+  row 1     Sleep    ·         ·   ...   ·
   row 4     ·        ·         ·   ...   Home
 
 Home (row 4 col 9) is in the same physical spot as Home page's Settings key —
@@ -82,10 +82,8 @@ STATEFUL = [
     ("guest",       "account-group",    "Guest",     "blue"),
     ("fan",         "emoticon-poop",    "Fan",       "blue"),
 
-    # Settings page row 1 — the house mode: Sleep toggles it, Autopilot is a
-    # read-only tile for binary_sensor.autopilot.
+    # Settings page row 1 — the house mode: Sleep toggles it.
     ("sleep",       "sleep",            "Sleep",     "blue"),
-    ("autopilot",   "robot",            "Autopilot", "blue"),
 
     # row 4 col 8 — keep-awake toggle, next to the Settings page-nav key.
     # Drives KeepingYouAwake.app on this Mac, not an HA entity

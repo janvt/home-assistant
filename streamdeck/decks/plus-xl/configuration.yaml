@@ -20,7 +20,7 @@
 # unconfigured touchscreen segments on page switch.
 #
 #   col: 1        2         3   ...   9
-#   r1   Sleep    Autopilot ·   ...   ·
+#   r1   Sleep    ·         ·   ...   ·
 #   r4   ·        ·         ·   ...   Home  (same corner as Home's Settings key)
 #
 # ICON PATHS ARE ABSOLUTE AND MACHINE-SPECIFIC. The app resolves a relative
@@ -184,7 +184,7 @@ pages:
         service: input_boolean.toggle
         icon: '{{ "/Users/janvt/dev/jan/home-assistant/streamdeck/decks/plus-xl/icons/guest_on.png" if is_state("input_boolean.guest_mode", "on") else "/Users/janvt/dev/jan/home-assistant/streamdeck/decks/plus-xl/icons/guest_off.png" }}'
 
-      # cols 3-4 — empty. The house-mode keys (Sleep, Autopilot) live on the
+      # cols 3-4 — empty. The house mode's Sleep key lives on the
       # Settings page (row 4 col 9 below is the way there), along with the
       # deck's own brightness dial.
       - special_type: empty
@@ -435,14 +435,8 @@ pages:
           option: '{{ "home" if is_state("input_select.house_mode", "sleep") else "sleep" }}'
         icon: '{{ "/Users/janvt/dev/jan/home-assistant/streamdeck/decks/plus-xl/icons/sleep_on.png" if is_state("input_select.house_mode", "sleep") else "/Users/janvt/dev/jan/home-assistant/streamdeck/decks/plus-xl/icons/sleep_off.png" }}'
 
-      # col 2 — Autopilot (was the Be Smart helper). A read-only tile: no
-      # `service:`, so pressing it does nothing. binary_sensor.autopilot is a
-      # template in HA (house mode is home and no guests staying), so there
-      # is nothing to toggle; change the house mode instead.
-      - entity_id: binary_sensor.autopilot
-        icon: '{{ "/Users/janvt/dev/jan/home-assistant/streamdeck/decks/plus-xl/icons/autopilot_on.png" if is_state("binary_sensor.autopilot", "on") else "/Users/janvt/dev/jan/home-assistant/streamdeck/decks/plus-xl/icons/autopilot_off.png" }}'
-
-      # cols 3-9 — empty
+      # cols 2-9 — empty
+      - special_type: empty
       - special_type: empty
       - special_type: empty
       - special_type: empty

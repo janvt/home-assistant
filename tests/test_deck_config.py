@@ -156,13 +156,16 @@ def test_entity_ids_are_domain_qualified(deck: str) -> None:
 
 # Helpers Home Assistant no longer has since the house mode
 # (input_select.house_mode) replaced them. Cleaning and Sleep are modes now,
-# Autopilot is a template sensor, the fan hold is timer.bathroom_fan_hold.
+# the fan hold is timer.bathroom_fan_hold. The Autopilot and Guests staying
+# sensors went too: guest mode alone says whether there are guests.
 RETIRED_HELPERS = {
     "input_boolean.cleaning_mode",
     "input_boolean.awake",
     "input_boolean.be_smart",
     "input_boolean.keep_bathroom_fan_on",
     "automation.keep_bathroom_fan_on",
+    "binary_sensor.autopilot",
+    "binary_sensor.guests_staying",
 }
 
 
