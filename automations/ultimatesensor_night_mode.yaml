@@ -1,0 +1,43 @@
+alias: Ultimate Sensor night mode follows the house mode
+description: >-
+  Night Mode on the Ultimate Sensor is on while the house is in Sleep and off in
+  every other mode. In its firmware that switch turns the display and the
+  particulate sensor (its fan) off, and both back on again. The CO2 sensor keeps
+  measuring.
+id: ultimatesensor_night_mode
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: input_select.house_mode
+  # Catch up on a change missed while HA or the sensor was down.
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: switch.kitchen_ultimatesensor_night_mode
+    from: unavailable
+actions:
+  # Only when it has to change: switching it off again while it is off would
+  # turn the display back on after someone turned that off by hand.
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: input_select.house_mode
+            state: sleep
+          - condition: state
+            entity_id: switch.kitchen_ultimatesensor_night_mode
+            state: "off"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.kitchen_ultimatesensor_night_mode
+      - conditions:
+          - condition: state
+            entity_id: input_select.house_mode
+            state: [home, away, cleaning]
+          - condition: state
+            entity_id: switch.kitchen_ultimatesensor_night_mode
+            state: "on"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.kitchen_ultimatesensor_night_mode

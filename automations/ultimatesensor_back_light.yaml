@@ -1,0 +1,54 @@
+alias: Ultimate Sensor back light follows the kitchen strip
+description: >-
+  Copies the kitchen status strip (light.kitchen_digquad) to the Ultimate
+  Sensor's back light: on or off, and the colour. It copies the strip
+  rather than the CO2 level, so the two also match when a scene or a hand sets
+  the strip. The colours live in automations/kitchen_co2_status_led.yaml.
+id: ultimatesensor_back_light
+mode: restart
+triggers:
+  # No to/from: a change of colour alone has to fire this too.
+  - trigger: state
+    entity_id: light.kitchen_digquad
+    id: strip
+  - trigger: homeassistant
+    event: start
+    id: resync
+  - trigger: state
+    entity_id: light.ultimatesensor_back_light
+    from: unavailable
+    id: resync
+actions:
+  # The sensor's firmware switches its light off once, 5 s after it boots.
+  # Wait that out, or the colour is gone right after a reboot.
+  - if:
+      - condition: trigger
+        id: resync
+    then:
+      - delay:
+          seconds: 10
+  # An unavailable strip matches neither branch and leaves the light alone.
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: light.kitchen_digquad
+            state: "on"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.ultimatesensor_back_light
+            data:
+              rgb_color: "{{ state_attr('light.kitchen_digquad', 'rgb_color') }}"
+              # Its own level: a single LED, and the strip's 40% can't be seen on it.
+              brightness_pct: 100
+              transition: 2
+      - conditions:
+          - condition: state
+            entity_id: light.kitchen_digquad
+            state: "off"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: light.ultimatesensor_back_light
+            data:
+              transition: 2
