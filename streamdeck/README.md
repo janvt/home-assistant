@@ -701,15 +701,13 @@ not a second grid to fill:
 
 ```
  col: 1        2         3   ...   9
- r1   Sleep    Autopilot ·   ...   ·
+ r1   Sleep    ·         ·   ...   ·
  r4   ·        ·         ·   ...   Home
 ```
 
-The house mode's two keys: **Sleep** switches `input_select.house_mode` to
+The house mode's key: **Sleep** switches `input_select.house_mode` to
 `sleep`, or back to `home` when it already is (HA's Go To Bed and Wake Up
-automations follow the mode), and **Autopilot** is a read-only tile for
-`binary_sensor.autopilot` (home and no guests staying; pressing it does
-nothing). Then a `Home` key in the
+automations follow the mode). Then a `Home` key in the
 same bottom-right corner to go back, and dial 1 wired to the deck's own
 screen brightness (see
 [below](#exposing-deck-settings-to-home-assistant)) — the reason this page
