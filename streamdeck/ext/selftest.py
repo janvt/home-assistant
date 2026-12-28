@@ -12,16 +12,19 @@ loudly here instead of silently sending `mac.volume_set` to Home Assistant.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from typing import Any
 from unittest import mock
 
 import home_assistant_streamdeck_yaml as app
 
-from . import actions, run, state, wrap
+from . import actions, logcap, run, state, wrap
 from . import mac as mac_mod
 
 ICON = "/dev/null"  # never actually read; render is stubbed out where needed
@@ -494,6 +497,77 @@ class HARestart(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(SystemExit) as ctx:
                 run.main()
         self.assertEqual(ctx.exception.code, 0)
+
+
+class LogCap(unittest.TestCase):
+    """The launchd log must stay small without losing what it is for.
+
+    It grew to 527 MB before anyone looked, and nothing fails when it does.
+    """
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, "deck.log")
+
+    def _open(self, flags: int) -> int:
+        fd = os.open(self.path, flags | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, fd)
+        return fd
+
+    def _fill(self, lines: int) -> bytes:
+        data = b"".join(b"line %06d\n" % i for i in range(lines))
+        with open(self.path, "wb") as f:
+            f.write(data)
+        return data
+
+    def test_keeps_the_newest_whole_lines_and_appends_after_them(self) -> None:
+        data = self._fill(1000)
+        fd = self._open(os.O_RDWR | os.O_APPEND)
+        self.assertTrue(logcap.trim(fd, max_bytes=5000, keep_bytes=1000))
+        os.write(fd, b"next\n")
+        with open(self.path, "rb") as f:
+            left = f.read()
+        self.assertNotIn(b"\0", left)  # a hole: the write went to the old offset
+        self.assertTrue(left.startswith(b"line "))
+        self.assertTrue((data + b"next\n").endswith(left))
+        self.assertGreater(len(left), 900)
+
+    def test_leaves_a_small_log_and_files_launchd_did_not_open(self) -> None:
+        data = self._fill(1000)
+        self.assertFalse(logcap.trim(self._open(os.O_RDWR | os.O_APPEND)))
+        for flags in (os.O_WRONLY | os.O_APPEND, os.O_RDWR):  # `>>`, plain open
+            self.assertFalse(logcap.trim(self._open(flags), 5000, 1000))
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), data)
+
+    def test_the_noisy_message_is_still_worded_the_way_we_filter_it(self) -> None:
+        """If upstream rewords it, the filter silently stops matching."""
+        self.assertIn(f'console.log(f"{logcap.NOISE}', inspect.getsource(app))
+
+    def test_a_process_logging_the_way_launchd_runs_it(self) -> None:
+        """End to end: startup trim, the filter, the hourly trim, and the
+        file:line column still naming the caller."""
+        self._fill(3000)
+        fd = self._open(os.O_RDWR | os.O_APPEND)
+        code = (
+            "import home_assistant_streamdeck_yaml as app\n"
+            "from ext import logcap\n"
+            "logcap.trim.__defaults__ = (20000, 2000)\n"
+            "logcap.CHECK_EVERY = 0.0\n"
+            "logcap.install(app.console); logcap.install(app.console)\n"
+            "app.console.log('Updating key 3 for sensor.x')\n"
+            "for i in range(2000): app.console.log(f'kept {i}')\n"
+        )
+        subprocess.run([sys.executable, "-c", code], stdout=fd, check=True, timeout=60)  # noqa: S603
+        with open(self.path, "rb") as f:
+            out = f.read().decode()
+        self.assertLess(len(out), 21000)
+        self.assertNotIn("Updating key", out)
+        self.assertNotIn("line 000000", out)
+        self.assertIn("kept 1999", out)
+        self.assertIn("<string>:7", out)
+        self.assertNotIn("logcap.py", out)
 
 
 class Redraw(unittest.IsolatedAsyncioTestCase):
