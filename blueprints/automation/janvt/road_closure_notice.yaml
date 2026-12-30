@@ -175,11 +175,13 @@ actions:
       - conditions: "{{ trigger.id == 'reminder' }}"
         sequence:
           - variables:
-              # Announced closures starting in the next 24 hours, each once.
+              # Announced closures starting in the next 24 hours, each once. Only
+              # sensors have `planned`: expand() rather than state_attr() on each
+              # road, or Spook reports it missing on the Axenstrasse and tunnel.
               soon: >-
                 {% set ns = namespace(out=[], seen=[]) %}
-                {% for e in roads if e.startswith('sensor.') %}
-                  {% for c in (state_attr(e, 'planned') or []) + (state_attr(e, 'closures') or []) %}
+                {% for road in expand(roads) | selectattr('domain', 'eq', 'sensor') %}
+                  {% for c in (road.attributes.get('planned') or []) + (road.attributes.get('closures') or []) %}
                     {% if c.get('start') and as_timestamp(c.start) < as_timestamp(now()) + 86400 and c.text not in ns.seen %}
                       {% set ns.seen = ns.seen + [c.text] %}
                       {% set ns.out = ns.out + [c] %}

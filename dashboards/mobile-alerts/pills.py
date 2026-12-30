@@ -41,6 +41,14 @@ LOWBAT_LIST=(SKIP+
         "{% set low = states.sensor | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','eq','battery')"
         " | rejectattr('entity_id','in',skip) | selectattr('state','is_number') | list %}"
         "{% for s in low if s.state|float < 20 %}{{ s.name }} {{ s.state|round(0) }} %{{ ', ' if not loop.last }}{% else %}All above 20 %{% endfor %}")
+# Spook's health checks that fail, from the `failed` list of each of its Happiness
+# sensors. Left out: what another pill already says (batteries, updates, repairs),
+# an integration retrying (any device switched off does that), and tidiness.
+SPOOK_HEALTH=["sensor.spook_happiness_"+k for k in ("reliable","recoverable","secure","system","up_to_date")]
+SPOOK_SKIP=["low_batteries","home_assistant_age","repairs_from_integrations","integration_retrying","unused_custom_integrations"]
+SPOOK_FAILED=("{% set bad = "+str(SPOOK_HEALTH)+" | map('state_attr','failed') | select | sum(start=[])"
+        " | reject('in',"+str(SPOOK_SKIP)+") | map('replace','_',' ') | map('capitalize') | list %}")
+REPAIRS="sensor.active_issues"
 UPDATES=(SKIP+"{% set ups = states.update | selectattr('state','eq','on') | rejectattr('entity_id','in',skip) | list %}")
 TOMORROW="(now() + timedelta(days=1)).date()|string"
 WASTE="calendar.waste_collection_schedule_zaku_entsorgung"
@@ -881,6 +889,19 @@ dict(key="andermatt_open",link=SKI_LINK,tmpl="{{ is_state('"+RESORT_OPEN+"','on'
    rule="On when any battery is below 20 %, or a device reports its battery as critical. Anything labelled \"No alert pills\" (the entity or its device) is left out.",
    data=[("sensor.aqara_fridge_temp_battery","Fridge thermometer"),("sensor.lumi_lumi_vibration_aq1_battery","Vibration sensor"),
          ("sensor.entrance_button_battery","Entrance button"),("sensor.hallway_tablet_battery_level","Hallway tablet"),("sensor.schmatzknauf_battery","Nuki lock")],hist=[]),
+ dict(key="system_health",link="/config/repairs",group="Maintenance",name="System health",icon="mdi:ghost",color="orange",
+   tmpl=SPOOK_FAILED+"{{ bad | count > 0 }}",
+   secondary=SPOOK_FAILED+"{{ bad | join(', ') }}",
+   summary=SPOOK_FAILED+"{{ bad | join(', ') or 'Every check passes.' }}",
+   rule="On when one of Spook's checks of Home Assistant itself fails: an integration that didn't load or needs a new login, a backup that didn't reach every location, a leaked password, low disk space, a restart waiting. Batteries, updates and repairs have their own alerts.",
+   data=[("sensor.spook_happiness_reliable","Reliable"),("sensor.spook_happiness_recoverable","Recoverable"),("sensor.spook_happiness_secure","Secure"),
+         ("sensor.spook_happiness_system","System"),("sensor.spook_happiness_up_to_date","Up to date")],hist=[]),
+ dict(key="repairs_open",link="/config/repairs",group="Maintenance",name="Repairs open",icon="mdi:wrench-check",color="grey",
+   content="{{ states('"+REPAIRS+"')|int(0) }}",
+   tmpl="{{ states('"+REPAIRS+"')|int(0) > 0 }}",
+   secondary="{{ states('"+REPAIRS+"')|int(0) }} to look at in Settings → Repairs",
+   rule="On when Home Assistant has open repairs, Spook's findings included. Ones you ignored don't count.",
+   data=[(REPAIRS,"Open"),("sensor.ignored_issues","Ignored")],hist=[]),
  dict(key="updates_waiting",group="Maintenance",name="Updates waiting",icon="mdi:package-up",color="grey",
    tmpl=UPDATES+"{{ ups | count > 0 }}",
    secondary=UPDATES+"{{ ups | count }} available: {{ ups | map(attribute='name') | join(', ') }}",
