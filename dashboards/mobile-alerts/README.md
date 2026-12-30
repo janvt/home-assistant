@@ -76,6 +76,12 @@ dashboard's Earthquakes page.
   reads the Swiss Trail Closures integration: on while a hiking trail within
   its radius of home is closed, those muted on the Infrastructure dashboard's
   Trails view left out. The row shows how many; the card opens that view.
+- **System health** and **Repairs open** read Spook (HACS). The first is on while
+  one of its checks of Home Assistant itself fails (`failed` on its Happiness
+  sensors): an integration that needs a new login, a backup that didn't reach
+  every location, low disk space, a leaked password. Checks another pill covers
+  are left out (`SPOOK_SKIP`). The second counts the open repairs, without the
+  ignored ones. Both open Settings → Repairs.
 - **Gemsstock open** reads Andermatt Live, every 10 minutes: on while a lift
   runs. **Andermatt open**, next to it, reads LiftRadar for the whole resort,
   about three times a day: on for the season's open days, overnight too.
@@ -145,7 +151,7 @@ Athom plugs, the ultimatesensor, Blitzortung, FOEN river data, MeteoSwiss pollen
 transport, Workday (Uri and Zürich), calendars (birthdays, Swiss holidays,
 copebit, copebit vacations, iCloud Home, ZAKU waste collection: cardboard only), Meross
 thermostats, Backup, UniFi, Ping (the Salt Box, Salt's first hop and 1.1.1.1), DNS IP and Scrape (a lookup and a page load),
-Sonos, Spotify and `update.*`.
+Sonos, Spotify, Spook and `update.*`.
 "Home" is Altdorf (HA's home zone): the rain, frost, shades and fog pills read
 Altdorf's sensors. Schlieren and Zürich only appear as a comparison (föhn). A renamed entity doesn't
 break anything loudly: its pill just stops turning on. The Alerts page shows

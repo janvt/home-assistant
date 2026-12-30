@@ -89,7 +89,8 @@ def test_every_link_opens_a_view_that_exists() -> None:
     """A link to a view nobody built opens an empty page on the phone, where
     the pill's sensor would at least have shown something."""
     views = {"dashboard-weather": _views("weather"), "dashboard-infrastructure": _views("infrastructure"),
-             "dashboard-vpn": _views("vpn"), "dashboard-mobile": MOBILE_VIEWS}
+             "dashboard-vpn": _views("vpn"), "dashboard-mobile": MOBILE_VIEWS,
+             "config": {"repairs"}}  # Home Assistant's own Settings pages
     links = {p["key"]: p["link"] for p in build.ALERTS if p.get("link")}
     assert len(links) >= 40
     for key, link in links.items():
@@ -188,6 +189,24 @@ def test_router_hot_pill_does_not_flicker(mean: str, raw: str, was_on: bool, on:
     env.globals.update(states=states.__getitem__, is_state=lambda e, v: states[e] == v)
     pill = next(p for p in build.ALERTS if p["key"] == "router_hot")
     assert env.from_string(pill["tmpl"]).render() == str(on)
+
+
+@pytest.mark.parametrize(("failed", "on", "text"), [
+    ({}, False, ""),                                            # Spook gone: no false alarm
+    ({"reliable": [], "secure": []}, False, ""),
+    ({"reliable": ["low_batteries"], "up_to_date": ["home_assistant_age"]}, False, ""),  # other pills' business
+    ({"reliable": ["integration_needs_reauth", "low_batteries"], "system": ["low_disk_space"]}, True,
+     "Integration needs reauth, Low disk space"),
+])
+def test_system_health_pill(failed: dict[str, list[str]], on: bool, text: str) -> None:
+    """The checks come from five sensors' `failed` attribute. A check another
+    pill covers has to stay out, or one flat battery turns on two pills."""
+    jinja2 = pytest.importorskip("jinja2")
+    env = jinja2.Environment()
+    env.filters["state_attr"] = lambda e, a: failed.get(e.removeprefix("sensor.spook_happiness_"))
+    pill = next(p for p in build.ALERTS if p["key"] == "system_health")
+    assert env.from_string(pill["tmpl"]).render() == str(on)
+    assert env.from_string(pill["secondary"]).render() == text
 
 
 @pytest.mark.parametrize(("link", "since_min_ago", "on"), [

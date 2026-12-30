@@ -100,6 +100,7 @@ def env(states: dict[str, SimpleNamespace]) -> jinja2.Environment:
     e.globals["as_timestamp"] = lambda value: (datetime.datetime.fromisoformat(value) if isinstance(value, str)
                                                else value).timestamp()
     e.globals["now"] = lambda: NOW
+    e.globals["expand"] = lambda ids: sorted((states[i] for i in ids if i in states), key=lambda s: s.entity_id)
     e.globals["state_attr"] = lambda entity, attribute: states[entity].attributes.get(attribute) if entity in states else None
     return e
 
