@@ -29,6 +29,17 @@ LAST_SNOWFALL = "sensor.gemsstock_last_snowfall"
 # MeteoSwiss's snowfall forecast per point: sensor suffix, column heading.
 SNOW_PERIODS = [("snow_tonight", "Tonight"), ("snow_next_24_hours", "24 h"), ("snow_next_48_hours", "48 h"),
                 ("snow_until_the_day_after_tomorrow", "Until day after tomorrow")]
+# What makes a ski day: the limits of the Bluebird tomorrow and Ptarmigan pills
+# (dashboards/mobile-alerts/pills.py). Heading of the snow column, days ahead,
+# sensor suffixes for snow, sun and gusts, then the least snow (mm of water), the
+# least sun (h) and the gusts to stay under (km/h).
+SKI_DAYS = [
+    dict(snow="Snow tonight", ahead=1, min_snow=20, min_sun=4.5, max_gust=40,
+         sensors=("snow_tonight", "sunshine_tomorrow_9_15", "strongest_gust_tomorrow_9_15")),
+    dict(snow="Snow until then", ahead=2, min_snow=15, min_sun=2, max_gust=40,
+         sensors=("snow_until_the_day_after_tomorrow", "sunshine_day_after_tomorrow_9_15",
+                  "strongest_gust_day_after_tomorrow_9_15")),
+]
 IMIS_NAMES = {"snow_height": "Snow depth", "new_snow_1d": "New snow 24 h", "air_temperature": "Air temp",
               "snow_surface_temperature": "Snow surface", "humidity": "Humidity", "wind_speed": "Wind",
               "wind_gust": "Gusts", "wind_direction": "Direction"}
@@ -254,6 +265,101 @@ def snow_forecast_table(points: list[tuple[str, str]]) -> str:
             "Pizzo Centrale (2999 m), next to the summit.</small>")
 
 
+# ── precipitation range (packages/precipitation_range.yaml) ─────────────────
+# An amount in mm: "0", "0.4", "13"; a dash for one MeteoSwiss hasn't published.
+MM = ("{%- macro mm(x) -%}{{ '–' if x is none else '0' if x < 0.05 else '%.1f' | format(x) if x < 9.95 "
+      "else '%.0f' | format(x) }}{%- endmacro -%}")
+NO_RANGE = "MeteoSwiss's precipitation range isn't available right now."
+
+
+def range_sensor(place_slug: str) -> str:
+    return f"sensor.{place_slug}_precipitation_range"
+
+
+def range_note(place_slug: str, text: str) -> str:
+    e = range_sensor(place_slug)
+    return ("\n\n<small>" + text + " Forecast run: {{ (states('" + e + "') | as_datetime | as_local)"
+            ".strftime('%a %H:%M') }}.</small>")
+
+
+def daily_range_card(place_slug: str) -> dict[str, Any]:
+    """Every forecast day's expected precipitation with its likely low and high."""
+    return {"type": "markdown", "grid_options": {"columns": 12}, "content": (
+        MM + "{%- set days = (state_attr('" + range_sensor(place_slug) + "', 'daily') or []) "
+        "| selectattr('date', 'ge', now().date() | string) | list -%}"
+        "{% if days %}| Rain or snow | Expected | Likely range |\n|:--|--:|--:|\n"
+        "{% for d in days %}| {{ strptime(d.date, '%Y-%m-%d').strftime('%a %-d %b') }} | {{ mm(d.expected) }} mm "
+        "| {{ mm(d.low) }}–{{ mm(d.high) }} mm |\n{% endfor %}"
+        + range_note(place_slug, "8 times out of 10 the amount falls within the range. Snow counts as water: "
+                                 "1 mm is very roughly 1 cm.")
+        + "{% else %}" + NO_RANGE + "{% endif %}")}
+
+
+def hourly_range_card(place_slug: str) -> dict[str, Any]:
+    """The next 12 hours: what is expected, and how wet each could turn."""
+    return {"type": "markdown", "grid_options": {"columns": 12}, "content": (
+        MM + "{%- set hours = ((state_attr('" + range_sensor(place_slug) + "', 'hourly') or []) "
+        "| selectattr('datetime', 'ge', utcnow().strftime('%Y-%m-%dT%H:00:00+00:00')) | list)[:12] -%}"
+        "{% if not hours %}" + NO_RANGE +
+        "{% elif hours | rejectattr('high', 'eq', 0) | list | count == 0 %}"
+        "Dry for the next {{ hours | count }} hours, even at the high end of the forecast."
+        "{% else %}| Next hours | Expected | Could reach |\n|:--|--:|--:|\n"
+        "{% for h in hours %}| {{ (h.datetime | as_datetime | as_local).strftime('%H:%M') }} | {{ mm(h.expected) }} mm "
+        "| {{ mm(h.high) }} mm |\n{% endfor %}"
+        + range_note(place_slug, "Only 1 hour in 10 gets wetter than \"could reach\". Don't add these up: "
+                                 "not every hour will be that wet.")
+        + "{% endif %}")}
+
+
+def range_comparison(points: list[tuple[str, str]], days: int = 5) -> str:
+    """The next days' precipitation at several points: a row per day, a column per point."""
+    cells = "".join(
+        " {% set d = (state_attr('" + range_sensor(p) + "', 'daily') or []) | selectattr('date', 'eq', day.date() "
+        "| string) | list | first | default(none) %}"
+        "{% if d %}{{ mm(d.expected) }} ({{ mm(d.low) }}–{{ mm(d.high) }}){% else %}–{% endif %} |"
+        for p, _ in points)
+    return (MM + "| Rain or snow, mm | " + " | ".join(n for _, n in points) + " |\n|:--|" + "--:|" * len(points) + "\n"
+            "{% for i in range(" + str(days) + ") %}{% set day = now() + timedelta(days=i) %}"
+            "| {{ day.strftime('%a %-d %b') }} |" + cells + "\n{% endfor %}"
+            "\n<small>Expected (likely low–high). Rain and snow together, as water: where it is cold enough, "
+            "1 mm is very roughly 1 cm of snow.</small>")
+
+
+# ── ski days ────────────────────────────────────────────────────────────────
+def ski_days_table(day: dict[str, Any], places: list[tuple[str, str]]) -> str:
+    """One day at each place, with what is good enough in bold and a tick
+    where snow, sun and wind all are."""
+    snow, sun, gust = day["sensors"]
+
+    def value(p: str, key: str) -> str:
+        return f"states('sensor.{p}_{key}') | float(none)"
+    head = ("**{{ (now() + timedelta(days=" + str(day["ahead"]) + ")).strftime('%A') }}**\n\n"
+            f"| | {day['snow']} | Sun 9–15 | Gusts 9–15 |\n|:--|--:|--:|--:|\n")
+    rows = []
+    for p, name in places:
+        rows.append(
+            "{% set snow = " + value(p, snow) + " -%}{%- set sun = " + value(p, sun) + " -%}"
+            "{%- set gust = " + value(p, gust) + " -%}"
+            "{%- set ok = [snow is not none and snow >= " + str(day["min_snow"]) + ", sun is not none and sun >= "
+            + str(day["min_sun"]) + ", gust is not none and gust < " + str(day["max_gust"]) + "] -%}"
+            "| " + name + "{{ ' ✅' if ok | select | list | count == 3 }} "
+            "| {{ cell(snow, 'mm', ok[0]) }} | {{ cell(sun, 'h', ok[1]) }} | {{ cell(gust, 'km/h', ok[2]) }} |\n")
+    return ("{%- macro cell(x, unit, ok) -%}{%- set b = '**' if ok else '' -%}"
+            "{{ '–' if x is none else b ~ (x | round(0) | int if unit != 'h' else x | round(1)) ~ ' ' ~ unit ~ b }}"
+            "{%- endmacro -%}" + head + "".join(rows)
+            + f"\n<small>Bold is good enough: {day['min_snow']} mm of snow (as water, very roughly "
+            f"{day['min_snow']} cm), {day['min_sun']} h of sun, gusts under {day['max_gust']} km/h.</small>")
+
+
+def ski_days_section() -> dict[str, Any]:
+    """How close each mountain is to a bluebird day, tomorrow and the day after."""
+    places = [("andermatt", "Andermatt"), *[(m["slug"], m["title"]) for m in MOUNTAINS]]
+    return {"type": "grid", "column_span": 4, "cards": [
+        {"type": "heading", "heading": "Ski days", "heading_style": "title", "icon": "mdi:ski"},
+        *[{"type": "markdown", "grid_options": {"columns": 24}, "content": ski_days_table(d, places)}
+          for d in SKI_DAYS]]}
+
+
 def snow_forecast_section(loc: dict[str, Any]) -> dict[str, Any]:
     """What comes next, from MeteoSwiss and the SLF, and when it last snowed."""
     points = loc["snow_forecast"]
@@ -268,6 +374,7 @@ def snow_forecast_section(loc: dict[str, Any]) -> dict[str, Any]:
         tile(LAST_SNOWFALL, "Last snowfall Gemsstock", icon="mdi:calendar-clock",
              state_content=["state", "new_snow"]),
         {"type": "markdown", "grid_options": {"columns": 12}, "content": snow_forecast_table(points)},
+        {"type": "markdown", "grid_options": {"columns": 12}, "content": range_comparison(points)},
         hist([f"sensor.{p}_snow_next_48_hours" for p, _ in points], "Snowfall next 48 h, as forecast (7 days)",
              168)]}
 
@@ -439,9 +546,11 @@ def location_view(loc: dict[str, Any]) -> dict[str, Any]:
         *([pollen_section(*loc["pollen"])] if loc.get("pollen") else []),
         {"type": "grid", "cards": [
             *forecast_cards(w),
+            hourly_range_card(slug(loc)),
             {"type": "heading", "heading": "Daily forecast", "icon": "mdi:calendar-week"},
             {"type": "weather-forecast", "entity": w, "forecast_type": "daily", "show_current": False,
-             "show_forecast": True}]},
+             "show_forecast": True},
+            daily_range_card(slug(loc))]},
         {"type": "grid", "cards": [
             {"type": "heading", "heading": "Wind", "icon": "mdi:weather-windy"},
             gauge(sensor(loc, "wind_speed"), "Wind", 100, [0, 30, 60, 90]),
@@ -529,7 +638,8 @@ def mountain_view(m: dict[str, Any]) -> dict[str, Any]:
         {"type": "grid", "cards": [
             {"type": "heading", "heading": "Daily forecast", "icon": "mdi:calendar-week"},
             {"type": "weather-forecast", "entity": w, "forecast_type": "daily", "show_current": False,
-             "show_forecast": True}]},
+             "show_forecast": True},
+            daily_range_card(m["slug"])]},
     ]}
 
 
@@ -540,6 +650,7 @@ def overview() -> dict[str, Any]:
         compare_section(),
         rivers_section(),
         earthquake_section(),
+        ski_days_section(),
         {"type": "grid", "column_span": 4, "cards": [
             {"type": "heading", "heading": "Mountains & passes", "heading_style": "title",
              "icon": "mdi:image-filter-hdr"}]},
