@@ -1,0 +1,148 @@
+# How much rain or snow MeteoSwiss expects at each place on the Weather dashboard,
+# with a likely low and high (its 10 % and 90 % quantiles): one sensor per place.
+# Lives in /config/packages/precipitation_range.yaml. Read by the range tables in
+# dashboards/weather/build.py (range_sensor).
+#
+# The range only comes from an action of the MeteoSwiss integration (2.6.0 or newer),
+# so it has to be kept in a sensor for a card to read. Every call downloads about
+# 150 kB, hence once an hour. At half past: MeteoSwiss publishes a run about 3 minutes
+# past the hour, but the action answers from the run the integration already has, and
+# each place looks for a new one only every 15 minutes. At 8 past, some were an hour old.
+#
+# The state is the forecast run the amounts are from, so an old one shows. `daily` has
+# every day of the forecast, `hourly` the next 24 hours: the cards show 12, and the
+# rest covers a few missed runs. A place whose action fails (MeteoSwiss down, its
+# Downloads switch off) goes unavailable on its own; the others still update.
+#
+# The entry is looked up by its weather entity: entry ids change when one is re-added.
+
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: 30
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    actions:
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.altdorf_ur') }}"
+        response_variable: altdorf_ur
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.andermatt') }}"
+        response_variable: andermatt
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.schlieren') }}"
+        response_variable: schlieren
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.uri_rotstock') }}"
+        response_variable: uri_rotstock
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.gross_windgallen') }}"
+        response_variable: gross_windgallen
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.bristen') }}"
+        response_variable: bristen
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.oberalppass') }}"
+        response_variable: oberalppass
+        continue_on_error: true
+      - action: meteoswiss.get_precipitation_range
+        data:
+          config_entry_id: "{{ config_entry_id('weather.pizzo_centrale') }}"
+        response_variable: pizzo_centrale
+        continue_on_error: true
+    sensor:
+      - name: Altdorf UR precipitation range
+        unique_id: altdorf_ur_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ altdorf_ur is defined and altdorf_ur.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ altdorf_ur.run }}"
+        attributes:
+          daily: "{{ altdorf_ur.daily }}"
+          hourly: "{{ altdorf_ur.hourly[:24] }}"
+      - name: Andermatt precipitation range
+        unique_id: andermatt_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ andermatt is defined and andermatt.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ andermatt.run }}"
+        attributes:
+          daily: "{{ andermatt.daily }}"
+          hourly: "{{ andermatt.hourly[:24] }}"
+      - name: Schlieren precipitation range
+        unique_id: schlieren_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ schlieren is defined and schlieren.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ schlieren.run }}"
+        attributes:
+          daily: "{{ schlieren.daily }}"
+          hourly: "{{ schlieren.hourly[:24] }}"
+      - name: Uri Rotstock precipitation range
+        unique_id: uri_rotstock_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ uri_rotstock is defined and uri_rotstock.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ uri_rotstock.run }}"
+        attributes:
+          daily: "{{ uri_rotstock.daily }}"
+          hourly: "{{ uri_rotstock.hourly[:24] }}"
+      - name: Gross Windgallen precipitation range
+        unique_id: gross_windgallen_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ gross_windgallen is defined and gross_windgallen.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ gross_windgallen.run }}"
+        attributes:
+          daily: "{{ gross_windgallen.daily }}"
+          hourly: "{{ gross_windgallen.hourly[:24] }}"
+      - name: Bristen precipitation range
+        unique_id: bristen_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ bristen is defined and bristen.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ bristen.run }}"
+        attributes:
+          daily: "{{ bristen.daily }}"
+          hourly: "{{ bristen.hourly[:24] }}"
+      - name: Oberalppass precipitation range
+        unique_id: oberalppass_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ oberalppass is defined and oberalppass.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ oberalppass.run }}"
+        attributes:
+          daily: "{{ oberalppass.daily }}"
+          hourly: "{{ oberalppass.hourly[:24] }}"
+      - name: Pizzo Centrale precipitation range
+        unique_id: pizzo_centrale_precipitation_range
+        device_class: timestamp
+        icon: mdi:weather-pouring
+        availability: >-
+          {{ pizzo_centrale is defined and pizzo_centrale.daily | map(attribute='high') | reject('none') | list | count > 0 }}
+        state: "{{ pizzo_centrale.run }}"
+        attributes:
+          daily: "{{ pizzo_centrale.daily }}"
+          hourly: "{{ pizzo_centrale.hourly[:24] }}"

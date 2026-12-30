@@ -20,7 +20,10 @@ plus SLF, Andermatt Live, the Andermatt webcams and the SED's earthquakes.
   section per mountain or pass with its freezing level and radar precipitation, and the FOEN river
   stations with a rising/falling trend against their 24-hour mean. Last, what
   MeteoSwiss downloaded (24 h and this month) and each place's Downloads
-  switch, which pauses it. An earthquakes section shows the latest and the
+  switch, which pauses it. A Ski days section shows how close Andermatt and each
+  mountain are to a bluebird day tomorrow and the day after: snow, sun and gusts,
+  in bold where they reach the limits of the Bluebird tomorrow and Ptarmigan
+  pills (a test keeps the two the same). An earthquakes section shows the latest and the
   strongest quake and opens the Earthquakes page.
 - **One page per location:** MeteoSwiss warnings in full, the ground
   temperature (5 cm) and snow depth, today's forecast and the lowest freezing
@@ -52,6 +55,20 @@ plus SLF, Andermatt Live, the Andermatt webcams and the SED's earthquakes.
 - **One page per mountain:** the forecast for the summit's altitude, today's
   forecast, freezing level now and lowest in 48 h, the radar loop over the
   summit, and for Gross Windgällen the measured values of its IMIS station.
+
+## Precipitation range
+
+Every page has the forecast's daily precipitation with its likely low and high
+(MeteoSwiss's 10 % and 90 % quantiles), the three locations also the next 12
+hours, and Andermatt's Snow forecast compares its three points over five days.
+
+MeteoSwiss's integration (2.6.0 or newer) only gives the range through an
+action, so [`packages/precipitation_range.yaml`](../../packages/precipitation_range.yaml)
+calls it at half past every hour for each place and keeps the answer in
+`sensor.<place>_precipitation_range`. That downloads about 150 kB per place
+and hour, 29 MB a day in all. The package goes into `/config/packages/`, before
+`sync.py --apply`: the sync refuses a dashboard whose sensors don't exist. A new
+place in `locations.py` needs its action and sensor there too (a test checks).
 
 ## Notifications
 
