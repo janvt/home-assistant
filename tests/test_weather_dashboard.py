@@ -248,9 +248,12 @@ def test_the_package_makes_every_range_sensor_the_cards_read() -> None:
 
 
 def test_the_range_is_downloaded_once_an_hour() -> None:
-    """`minutes: 8` is once an hour; `/8` would be 150 kB a place every 8 minutes."""
+    """`minutes: 30` is once an hour; `/30` would be twice, at 150 kB a place. Too
+    early in the hour, and the integration still answers from the last run: it looks
+    for the new one, out about 3 past, every 15 minutes, on a 5 or 10 minute update."""
     pattern = [t for t in _range_package()["triggers"] if t["trigger"] == "time_pattern"]
     assert len(pattern) == 1 and isinstance(pattern[0]["minutes"], int) and "hours" not in pattern[0]
+    assert pattern[0]["minutes"] >= 3 + 15 + 10
 
 
 def test_every_page_shows_its_own_range() -> None:

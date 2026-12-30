@@ -64,7 +64,7 @@ hours, and Andermatt's Snow forecast compares its three points over five days.
 
 MeteoSwiss's integration (2.6.0 or newer) only gives the range through an
 action, so [`packages/precipitation_range.yaml`](../../packages/precipitation_range.yaml)
-calls it once an hour for each place and keeps the answer in
+calls it at half past every hour for each place and keeps the answer in
 `sensor.<place>_precipitation_range`. That downloads about 150 kB per place
 and hour, 29 MB a day in all. The package goes into `/config/packages/`, before
 `sync.py --apply`: the sync refuses a dashboard whose sensors don't exist. A new

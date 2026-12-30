@@ -5,8 +5,9 @@
 #
 # The range only comes from an action of the MeteoSwiss integration (2.6.0 or newer),
 # so it has to be kept in a sensor for a card to read. Every call downloads about
-# 150 kB; MeteoSwiss publishes a run about 3 minutes past every hour, hence once an
-# hour at 8 past.
+# 150 kB, hence once an hour. At half past: MeteoSwiss publishes a run about 3 minutes
+# past the hour, but the action answers from the run the integration already has, and
+# each place looks for a new one only every 15 minutes. At 8 past, some were an hour old.
 #
 # The state is the forecast run the amounts are from, so an old one shows. `daily` has
 # every day of the forecast, `hourly` the next 24 hours: the cards show 12, and the
@@ -18,7 +19,7 @@
 template:
   - triggers:
       - trigger: time_pattern
-        minutes: 8
+        minutes: 30
       - trigger: homeassistant
         event: start
       - trigger: event
